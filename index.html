@@ -167,7 +167,7 @@
 
   /* ---------- Bottom sheet / modals ---------- */
   .overlay{
-    position:fixed; inset:0; background:rgba(20,8,10,.55); z-index:60;
+    position:fixed; inset:0; background:rgba(20,8,10,.55); z-index:2400;
     display:none; align-items:flex-end; justify-content:center;
   }
   .overlay.open{display:flex;}
@@ -216,7 +216,7 @@
 
   /* ---------- Editor ---------- */
   .editor-overlay{
-    position:fixed; inset:0; background:#141215; z-index:80; display:none;
+    position:fixed; inset:0; background:#141215; z-index:2500; display:none;
     flex-direction:column; color:#fff;
   }
   .editor-overlay.open{display:flex;}
@@ -248,10 +248,10 @@
   }
   .ed-frame svg{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
   .handle{
-    position:absolute; width:46px; height:46px; margin:-23px 0 0 -23px;
-    border-radius:50%; background:var(--red); color:#fff; border:2.5px solid #fff;
-    font-weight:800; font-size:15px; display:flex; align-items:center; justify-content:center;
-    cursor:grab; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.5); padding:0; min-height:46px;
+    position:absolute; width:32px; height:32px; margin:-16px 0 0 -16px;
+    border-radius:50%; background:var(--red); color:#fff; border:2px solid #fff;
+    font-weight:800; font-size:12.5px; display:flex; align-items:center; justify-content:center;
+    cursor:grab; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.5); padding:0; min-height:32px;
     touch-action:none;
   }
   .ed-controls{
@@ -271,12 +271,12 @@
   .toast{
     position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px);
     background:#221d20; color:#fff; padding:12px 20px; border-radius:12px;
-    font-weight:700; font-size:14.5px; z-index:200; opacity:0; pointer-events:none;
+    font-weight:700; font-size:14.5px; z-index:3000; opacity:0; pointer-events:none;
     transition:.25s; max-width:92vw; text-align:center; box-shadow:var(--shadow);
   }
   .toast.show{opacity:1; transform:translateX(-50%);}
   .menu-pop{
-    position:absolute; top:calc(100% + 6px); inset-inline-start:0; background:var(--card); color:var(--ink);
+    position:absolute; top:calc(100% + 6px); inset-inline-start:auto; inset-inline-end:0; background:var(--card); color:var(--ink);
     border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
     width:min(250px, calc(100vw - 24px)); padding:6px; display:none; z-index:50;
   }
@@ -289,14 +289,130 @@
   .rel{position:relative;}
 
   @media (max-width:560px){
-    .app-title{font-size:16.5px;}
+    .app-title{font-size:16.5px; flex-wrap:wrap; row-gap:6px; min-width:0;}
+    .app-title > span{min-width:0;}
     .app-title small{display:none;}
     .btn{padding:8px 10px; font-size:14px;}
     .topbar{padding:8px 8px 6px;}
     .auto-badge{font-size:11px; padding:2px 9px;}
     .toolbar2{gap:6px; margin-top:6px; padding-top:6px;}
     .stage-wrap{padding:10px 6px 4px;}
+    /* شريط علوي مدمج: زر القائمة ☰ + العنوان فقط — بقية الأدوات في الدرج والإعدادات */
+    .topbar{padding:7px 10px;}
+    .topbar-row{flex-wrap:nowrap;}
+    .app-title{flex-wrap:wrap; row-gap:4px; min-width:0; font-size:16px;}
+    .app-title > span{min-width:0;}
+    #btnPhotoStudio{display:none;}
+    /* إخفاء اللافتات الكبيرة من الشاشة الرئيسية — محتواها داخل المساعدة والإعدادات */
+    .privacy-line{display:none !important;}
+    .open-note{display:none !important;}
+    body{padding-bottom:88px;}
+    .inspector{margin-bottom:24px;}
+    .toast{bottom:96px;}
   }
+  body.ed-open .toast{bottom:auto; top:calc(env(safe-area-inset-top, 0px) + 64px);}
+
+  /* ---------- القائمة الجانبية (درج المستمسكات) ---------- */
+  .menu-btn{display:none;}
+  .drawer-scrim{
+    position:fixed; inset:0; background:rgba(20,8,10,.55); z-index:2290;
+    opacity:0; pointer-events:none; transition:opacity .22s ease;
+  }
+  .drawer-scrim.open{opacity:1; pointer-events:auto;}
+  .drawer{
+    position:fixed; top:0; bottom:0; inset-inline-start:0; width:min(302px, 85vw);
+    background:var(--card); color:var(--ink); z-index:2300; padding:14px 14px 22px;
+    transform:translateX(112%); transition:transform .26s ease, visibility 0s .26s; overflow:auto;
+    box-shadow:var(--shadow); display:flex; flex-direction:column; gap:12px; visibility:hidden;
+  }
+  .drawer.open{transform:translateX(0) !important; visibility:visible; transition:transform .26s ease;}
+  .drawer-head{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+  .drawer-head h2{margin:0; font-size:17.5px; font-weight:800;}
+  .drawer-actions{display:flex; flex-direction:column; gap:10px;}
+  .drawer-actions .btn{width:100%; justify-content:flex-start; padding:12px 14px; font-size:15.5px; min-height:50px;}
+  .drawer-note{font-size:12.5px; color:var(--muted); line-height:1.9; margin:0;}
+  .drawer-sec-t{font-size:13px; font-weight:800; color:var(--muted); margin:4px 0 -4px;}
+
+  /* ---------- شريط التنقل السفلي + زر عائم + أزرار جانبية ---------- */
+  .bottom-nav{display:none;}
+  .fab{display:none;}
+  .side-rail{display:none;}
+  @media (max-width:560px){
+    .menu-btn{display:inline-flex; font-size:20px; line-height:1; padding:6px 12px; flex:none;}
+    .bottom-nav{
+      display:flex; position:fixed; bottom:0; left:0; right:0; z-index:45;
+      background:var(--card); border-top:1px solid var(--line);
+      padding:6px 8px calc(6px + env(safe-area-inset-bottom)); gap:6px;
+      box-shadow:0 -4px 18px rgba(20,5,5,.10);
+    }
+    .bottom-nav button{
+      flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+      background:none; border:none; color:var(--muted); font-weight:800; font-size:12px;
+      min-height:52px; border-radius:10px; padding:4px 2px;
+    }
+    .bottom-nav button .ic{font-size:21px; line-height:1.1;}
+    .bottom-nav button:active{background:var(--red-soft); color:var(--red);}
+    .fab{
+      display:flex; align-items:center; justify-content:center;
+      position:fixed; bottom:calc(84px + env(safe-area-inset-bottom)); inset-inline-start:14px;
+      width:58px; height:58px; border-radius:50%; z-index:46;
+      background:var(--red); color:#fff; border:2.5px solid #fff; font-size:24px;
+      box-shadow:0 8px 22px rgba(160,20,25,.45); cursor:pointer;
+      transform:rotate(-6deg); animation:fabBob 3.4s ease-in-out infinite alternate;
+    }
+    .fab .fab-plus{
+      position:absolute; top:-5px; inset-inline-end:-5px; width:23px; height:23px;
+      background:#fff; color:var(--red); border:2px solid var(--red); border-radius:50%;
+      font-size:15px; font-weight:900; display:flex; align-items:center; justify-content:center; line-height:1;
+    }
+    .fab:active{transform:rotate(-6deg) scale(.94);}
+    @keyframes fabBob{from{transform:rotate(-6deg) translateY(0);} to{transform:rotate(-3deg) translateY(-4px);}}
+    .side-rail{
+      display:flex; flex-direction:column; gap:9px; position:fixed; z-index:44;
+      inset-inline-start:6px; top:50%; transform:translateY(-50%);
+    }
+    .side-rail button{
+      width:47px; min-height:52px; border-radius:14px; border:1px solid var(--line);
+      background:var(--card); color:var(--ink); display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:1px; font-size:17px; line-height:1.15;
+      box-shadow:0 3px 10px rgba(20,5,5,.13); padding:5px 0; cursor:pointer;
+      animation:railIn .45s ease both;
+    }
+    .side-rail button span{font-size:9.5px; font-weight:800; color:var(--muted); line-height:1.2;}
+    .side-rail button:active{transform:scale(.93); background:var(--red-soft);}
+    .side-rail button:nth-child(2){animation-delay:.06s;}
+    .side-rail button:nth-child(3){animation-delay:.12s;}
+    .side-rail button:nth-child(4){animation-delay:.18s;}
+    @keyframes railIn{from{opacity:0; transform:translateX(10px);} to{opacity:1; transform:none;}}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .fab{animation:none;}
+    .side-rail button{animation:none;}
+    .drawer{transition:none;}
+  }
+
+  /* ---------- ورقة الإعدادات والتصدير (هاتف) ---------- */
+  #settingsTheme .btn{width:100%; margin-bottom:10px;}
+  #settingsBody .toolbar2{
+    flex-direction:column; align-items:stretch; gap:10px;
+    border-top:none; margin-top:0; padding-top:0;
+  }
+  #settingsBody .toolbar2 label{width:100%; justify-content:space-between; font-size:14px; color:var(--ink);}
+  #settingsBody .toolbar2 select{flex:1; max-width:62%;}
+  #settingsBody .toolbar2 .spacer{display:none;}
+  #settingsBody .toolbar2 .btn{width:100%;}
+  #settingsBody .toolbar2 .rel{display:block;}
+  #settingsBody .menu-pop{position:static; width:100%; margin-top:6px; box-shadow:none;}
+  .settings-sec{border-top:1px solid var(--line); margin-top:16px; padding-top:12px;}
+  .settings-sec h3{margin:0 0 6px; font-size:15px; font-weight:800;}
+  .settings-sec p{margin:0 0 10px; font-size:13px; color:var(--muted); line-height:1.9;}
+  .exp-list{display:flex; flex-direction:column; gap:10px; margin-top:12px;}
+  .exp-list .btn{width:100%; justify-content:flex-start; padding:13px 14px; font-size:15.5px; min-height:52px;}
+
+  /* ---------- محرر القص: تعديلات قابلة للطي ---------- */
+  #edAdj{display:none; flex-direction:column; gap:10px;}
+  #edAdj.open{display:flex;}
+  .ed-controls{max-height:44vh;}
 
   /* ---------- الوضع الليلي: أسطح داكنة، والورقة تبقى بيضاء ---------- */
   html.dark .ruler{background:#252227;}
@@ -313,7 +429,7 @@
 
   /* ---------- إشعار الموافقة على الحفظ المحلي ---------- */
   .consent-overlay{
-    position:fixed; inset:0; background:rgba(20,8,10,.62); z-index:300;
+    position:fixed; inset:0; background:rgba(20,8,10,.62); z-index:2600;
     display:none; align-items:center; justify-content:center; padding:16px;
   }
   .consent-overlay.open{display:flex;}
@@ -344,6 +460,7 @@
 
 <header class="topbar">
   <div class="topbar-row">
+    <button class="btn menu-btn" id="btnMenu" aria-label="فتح قائمة المستمسكات">☰</button>
     <h1 class="app-title"><span class="dot"></span><span>استوديو المستمسكات العراقية<small>ترتيب وطباعة المستمسكات على A4 بالمقاس الحقيقي</small></span> <span class="auto-badge">✦ تحديد تلقائي ذكي</span></h1>
     <div class="spacer"></div>
     <button class="btn ghost-red" id="btnTemplates">▦ القوالب</button>
@@ -375,6 +492,7 @@
       <button class="btn small primary" id="btnExport">⬇ تصدير وطباعة ▾</button>
       <span class="menu-pop" id="exportMenu">
         <button data-exp="pdf">📄 تصدير PDF بالمقاس الحقيقي</button>
+        <button data-exp="word">📝 تصدير Word ‏(.docx) — صفحة A4 بالمقاس الحقيقي</button>
         <button data-exp="png">🖼 تصدير صورة PNG ‏(600dpi — أعلى دقة)</button>
         <button data-exp="html">📦 تنزيل نسخة البرنامج (ملف واحد)</button>
       </span>
@@ -470,9 +588,9 @@
       <h3>٤) الارتباط بـ Muse</h3>
       <p>هذا البرنامج ملف مستقل يعمل وحده، ولا يستطيع الاتصال مباشرة بمحادثة Muse أو إرسال الصور إليها — لهذا السبب صُمم التحديد التلقائي ليعمل محلياً على جهازك. إذا أردت تعديل البرنامج أو إضافة ميزة جديدة، اطلب ذلك من Muse داخل المحادثة وسيطوّر لك نسخة جديدة. <a href="https://muse.ai" target="_blank" rel="noopener">فتح Muse لطلب تعديل</a></p>
       <h3>٥) الطباعة بالمقاس الحقيقي</h3>
-      <p>صدّر PDF واطبعه، أو في الملف المنزّل على جهازك استخدم أمر طباعة المتصفح نفسه وستُجهَّز ورقة الطباعة تلقائياً بالمقاس الحقيقي. وتأكد من إعدادات الطابعة: المقياس 100% (الحجم الفعلي) وبدون «ملاءمة للصفحة»، حتى تخرج المستمسكات بمقاساتها الرسمية بالمليمتر. ملف HTML مستقل لا يستطيع التحكم بالطابعة مباشرة عبر USB أو الشبكة — الطريق المضمون للمقاس الدقيق هو ملف PDF المُصدَّر أو طباعة المتصفح بمقياس 100%.</p>
+      <p>صدّر PDF واطبعه، أو صدّر ملف Word ‏(.docx)‎ إذا كنت تفضّل التحرير في Word — تُبنى صفحة A4 ‏(210×297 مم) وتُثبَّت كل صورة بموضعها ومقاسها بالمليمتر كما هي على الورقة، ويُبنى الملف كاملاً على جهازك بدون أي رفع. أو في الملف المنزّل على جهازك استخدم أمر طباعة المتصفح نفسه وستُجهَّز ورقة الطباعة تلقائياً بالمقاس الحقيقي. وتأكد من إعدادات الطابعة: المقياس 100% (الحجم الفعلي) وبدون «ملاءمة للصفحة»، حتى تخرج المستمسكات بمقاساتها الرسمية بالمليمتر. ملف HTML مستقل لا يستطيع التحكم بالطابعة مباشرة عبر USB أو الشبكة — الطريق المضمون للمقاس الدقيق هو ملف PDF المُصدَّر أو طباعة المتصفح بمقياس 100%.</p>
       <h3>٦) صور المعاملات (خلفية بيضاء وقاط)</h3>
-      <p>من زر «صورة معاملة»: تُزال الخلفية محلياً وتُستبدل بأبيض نقي ‎#FFFFFF‎ تماماً، ويمكنك تصحيح الحواف بفرشاة المسح (للأبيض) وفرشاة الاسترجاع، وضبط حساسية الإزالة بالمنزلق. الإزالة المحلية تعطي أفضل نتيجة عندما تكون الخلفية الأصلية موحّدة اللون والإضاءة — وهي ليست بجودة خدمات الذكاء السحابية، لكنها تعمل بالكامل على جهازك بدون رفع أي صورة. بعدها ألبس القاط الجاهز (أسود + قميص أبيض + رباط أحمر هو الافتراضي) وعدّل مقاسه وموضعه، ثم صدّر المقاسين: «6 صور — 35×45 مم» و«8 صور — 28×34 مم» بصيغة PNG بدقة 600dpi أو ضع النسخ على ورقة A4 للطباعة.</p>
+      <p>من زر «صورة معاملة»: تُزال الخلفية محلياً وتُستبدل بأبيض نقي ‎#FFFFFF‎ تماماً، ويمكنك تصحيح الحواف بفرشاة المسح (للأبيض) وفرشاة الاسترجاع، وضبط حساسية الإزالة بالمنزلق. الإزالة المحلية تعطي أفضل نتيجة عندما تكون الخلفية الأصلية موحّدة اللون والإضاءة — وهي ليست بجودة خدمات الذكاء السحابية، لكنها تعمل بالكامل على جهازك بدون رفع أي صورة. منطقة الوجه محميّة برمجياً ولا تُبيَّض أبداً، ومع الخلفيات المزدحمة أو المزخرفة (ستائر وأثاث ونقوش) قد تبقى بقايا تحتاج تصحيحاً بالفرشاة؛ لأفضل نتيجة صوّر أمام جدار سادة فاتح اللون. بعدها ألبس القاط الجاهز (أسود + قميص أبيض + رباط أحمر هو الافتراضي) وعدّل مقاسه وموضعه، ثم صدّر المقاسين: «6 صور — 35×45 مم» و«8 صور — 28×34 مم» بصيغة PNG بدقة 600dpi أو ضع النسخ على ورقة A4 للطباعة.</p>
       <h3>٧) الحفظ التلقائي</h3>
       <p>بعد موافقتك على الحفظ في إشعار الخصوصية، يُحفظ عملك تلقائياً على هذا الجهاز أثناء الشغل (قاعدة بيانات المتصفح المحلية)، فإذا أُغلقت الصفحة بالخطأ ستجد شريطاً لاستعادة عملك عند فتحها من جديد. أما في وضع «بدون حفظ» فلا يوجد أي حفظ تلقائي ولا استعادة — يضيع العمل عند إغلاق الصفحة. زر «حذف الحفظ التلقائي» يمسح هذه النسخة نهائياً من الجهاز.</p>
       <h3>٨) إذا الأزرار ما تستجيب (معاينة الملفات)</h3>
@@ -513,6 +631,10 @@
       <button class="ed-btn red" id="edAuto">✦ تحديد تلقائي</button>
       <button class="ed-btn" id="edResetCorners">↺ إعادة الزوايا</button>
       <button class="ed-btn" id="edRot90">⟳ تدوير 90°</button>
+      <button class="ed-btn" id="edAdjBtn" aria-expanded="false">⚙ تعديلات الصورة ▾</button>
+    </div>
+    <div id="edAdj">
+    <div class="ed-row">
       <button class="ed-btn" id="edFlipH">⇋ قلب أفقي</button>
       <button class="ed-btn" id="edFlipV">⇵ قلب عمودي</button>
       <button class="ed-btn" id="edEnhance">✨ تحسين تلقائي</button>
@@ -523,6 +645,7 @@
       <label>التشبع <span id="sVal">100%</span><input type="range" id="adjS" min="0" max="200" value="100"></label>
       <label>استقامة الصورة (إصلاح الميلان) <span id="stVal">0°</span><input type="range" id="adjStraight" min="-10" max="10" step="0.5" value="0"></label>
       <label>الحدّة والوضوح <span id="shVal">0%</span><input type="range" id="adjSharp" min="0" max="100" value="0"></label>
+    </div>
     </div>
     <div class="ed-row">
       <button class="ed-btn red" id="edApply" style="flex:1; font-size:17px;">✓ تطبيق القص</button>
@@ -588,7 +711,7 @@
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
         <label>تكبير / تصغير الصورة <span id="psZoomVal">100%</span><input type="range" id="psZoom" min="45" max="220" value="100"></label>
       </div>
-      <p class="ps-note">الإزالة تعمل محلياً على جهازك بدون رفع الصورة، وتعطي أفضل نتيجة عندما تكون الخلفية الأصلية موحّدة اللون والإضاءة — صحّح أي بقايا حول الشعر والحواف بفرشاة المسح.</p>
+      <p class="ps-note">الإزالة تعمل محلياً على جهازك بدون رفع الصورة. منطقة الوجه محميّة ولا تُبيَّض أبداً. مع الخلفيات المزدحمة أو المزخرفة (ستائر، أثاث) قد تبقى بقايا لا تستطيع الإزالة المحلية حذفها بدقة خدمات الذكاء السحابية — صحّحها بفرشاة المسح، ولأفضل نتيجة صوّر أمام جدار سادة فاتح.</p>
     </div>
     <div class="ps-sec">
       <div class="ps-sec-t">② تلبيس القاط — يُرسم ويُدمج داخل الصورة النهائية</div>
@@ -610,7 +733,7 @@
         <label>الرباط <input type="color" id="psColTie" value="#a41623"></label>
       </div>
       <div class="ed-sliders">
-        <label>موضع القاط (أعلى / أسفل) <span id="psSuitPosVal">56%</span><input type="range" id="psSuitPos" min="38" max="78" value="56"></label>
+        <label>موضع القاط (أعلى / أسفل) <span id="psSuitPosVal">68%</span><input type="range" id="psSuitPos" min="38" max="85" value="68"></label>
         <label>حجم القاط <span id="psSuitScaleVal">108%</span><input type="range" id="psSuitScale" min="85" max="135" value="108"></label>
       </div>
     </div>
@@ -642,6 +765,72 @@
 
 <div id="printSheet"></div>
 <div class="toast" id="toast"></div>
+
+<!-- درج المستمسكات (قائمة ☰ على الهاتف) -->
+<div class="drawer-scrim" id="drawerScrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>المعاملات والمستمسكات</h2>
+    <button class="x-btn" id="drawerClose" aria-label="إغلاق القائمة">✕</button>
+  </div>
+  <p class="drawer-sec-t">إضافة مستمسك إلى الورقة</p>
+  <div class="drawer-actions" id="drawerActions"></div>
+  <p class="drawer-note">القوالب بالمقاسات الرسمية بالمليمتر، وإضافة صورة تفتح محرر القصّ مع التحديد التلقائي للزوايا — كل المعالجة محلية على جهازك.</p>
+</aside>
+
+<!-- ورقة الإعدادات (هاتف) -->
+<div class="overlay" id="settingsOverlay">
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="sheet-head">
+      <div><h2>الإعدادات</h2><p>المظهر وحجم الورقة والهامش والمشروع والمساعدة</p></div>
+      <button class="x-btn" data-close="settingsOverlay">✕</button>
+    </div>
+    <div id="settingsTheme" style="margin-top:12px;"></div>
+    <div id="settingsBody"></div>
+    <div class="settings-sec">
+      <h3>🔒 الخصوصية والحفظ على الجهاز</h3>
+      <p>صور مستمسكاتك لا تُرفع لأي خادم أبداً، وكل المعالجة محلية داخل متصفحك. الحفظ (الإعدادات والحفظ التلقائي) يتم على جهازك فقط بعد موافقتك، ويمكنك إعادة ضبط الموافقة أو حذف كل البيانات المحفوظة من هنا أو من «مساعدة».</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn small" id="setResetConsent">إعادة إظهار إشعار الموافقة</button>
+        <button class="btn small ghost-red" id="setWipeData">🗑 حذف كل البيانات المحفوظة</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ورقة التصدير (هاتف) -->
+<div class="overlay" id="exportOverlay">
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="sheet-head">
+      <div><h2>تصدير وطباعة</h2><p>صفحة A4 ثابتة 210×297 مم — اختر الصيغة التي تفضّلها</p></div>
+      <button class="x-btn" data-close="exportOverlay">✕</button>
+    </div>
+    <div class="exp-list">
+      <button class="btn primary" data-exp2="pdf">📄 تصدير PDF — بالمقاس الحقيقي</button>
+      <button class="btn" data-exp2="word">📝 تصدير Word ‏(.docx) — الصور بمواضعها ومقاساتها على A4</button>
+      <button class="btn" data-exp2="png">🖼 تصدير صورة PNG ‏(600dpi — أعلى دقة)</button>
+      <button class="btn" data-exp2="html">📦 تنزيل نسخة البرنامج (ملف واحد)</button>
+    </div>
+    <p class="drawer-note" style="margin-top:12px;">كل التصدير يُبنى على جهازك محلياً بدون رفع أي صورة. في ملف Word تُثبَّت كل صورة بموضعها ومقاسها بالمليمتر على صفحة A4.</p>
+  </div>
+</div>
+
+<!-- شريط التنقل السفلي + زر إضافة عائم + أزرار جانبية (هاتف) -->
+<nav class="bottom-nav" id="bottomNav">
+  <button id="navDocs"><span class="ic">▦</span>المستمسكات</button>
+  <button id="navPhoto"><span class="ic">👤</span>الصور الشخصية</button>
+  <button id="navExport"><span class="ic">⬇</span>تصدير</button>
+  <button id="navSettings"><span class="ic">⚙</span>الإعدادات</button>
+</nav>
+<button class="fab" id="fabAdd" aria-label="إضافة صورة مستمسك">🖼<span class="fab-plus">+</span></button>
+<div class="side-rail" id="sideRail">
+  <button id="railTpl">▦<span>قوالب</span></button>
+  <button id="railPair">⧉<span>وجهان</span></button>
+  <button id="railArrange">↹<span>ترتيب</span></button>
+  <button id="railTheme">🌙<span>المظهر</span></button>
+</div>
 
 <!-- إشعار الموافقة على الحفظ المحلي — يظهر عند أول فتح -->
 <div class="consent-overlay" id="consentOverlay">
@@ -725,6 +914,11 @@ function layoutPage(){
   var avail = Math.min(availW - 40, 860);
   var ps = pageSize();
   var wpx = Math.max(260, avail);
+  if(window.innerWidth <= 560){
+    // على الهاتف: الورقة كاملة ظاهرة دفعة واحدة — نقيّد العرض بالارتفاع المتاح أيضاً
+    var byH = (window.innerHeight - 208) * ps.w / ps.h;
+    wpx = Math.max(210, Math.min(wpx, byH));
+  }
   pageEl.style.width = wpx + "px";
   pageEl.style.height = (wpx * ps.h / ps.w) + "px";
   pageEl.style.backgroundSize = (10*pxPerMm())+"px "+(10*pxPerMm())+"px";
@@ -1185,40 +1379,87 @@ function orderCorners(pts){
   });
   return [tl, tr, br, bl];
 }
-function quadFromMask(mask, w, h){
-  // نقاط حدود القناع
-  var boundary = [], x, y, i;
-  for(y=1;y<h-1;y++) for(x=1;x<w-1;x++){
-    i = y*w+x;
-    if(mask[i] && (!mask[i-1] || !mask[i+1] || !mask[i-w] || !mask[i+w])) boundary.push({x:x,y:y});
+function maskComponents(mask, w, h, minArea){
+  // المكوّنات المتصلة في القناع: لكل مكوّن عدد بكسلاته ونقاط حدوده (لأخذ الغلاف المحدّب)
+  var n = w*h, seen = new Uint8Array(n), comps = [];
+  var stack = new Int32Array(n);
+  for(var s=0;s<n;s++){
+    if(!mask[s] || seen[s]) continue;
+    var sp=0, count=0, pts=[];
+    stack[sp++]=s; seen[s]=1;
+    while(sp>0){
+      var i=stack[--sp]; count++;
+      var x=i%w, y=(i/w)|0;
+      if(x===0 || y===0 || x===w-1 || y===h-1 || !mask[i-1] || !mask[i+1] || !mask[i-w] || !mask[i+w]) pts.push({x:x,y:y});
+      if(x>0 && mask[i-1] && !seen[i-1]){ seen[i-1]=1; stack[sp++]=i-1; }
+      if(x<w-1 && mask[i+1] && !seen[i+1]){ seen[i+1]=1; stack[sp++]=i+1; }
+      if(y>0 && mask[i-w] && !seen[i-w]){ seen[i-w]=1; stack[sp++]=i-w; }
+      if(y<h-1 && mask[i+w] && !seen[i+w]){ seen[i+w]=1; stack[sp++]=i+w; }
+    }
+    if(count>=minArea && pts.length>=40){
+      if(pts.length>2600){ var st=Math.ceil(pts.length/2600), sm=[]; for(var j=0;j<pts.length;j+=st) sm.push(pts[j]); pts=sm; }
+      comps.push({count:count, pts:pts});
+    }
   }
-  if(boundary.length < 60) return null;
-  var step = Math.max(1, Math.floor(boundary.length/1500));
-  var sampled = [];
-  for(i=0;i<boundary.length;i+=step) sampled.push(boundary[i]);
-  var hull = convexHull(sampled);
+  comps.sort(function(a,b){ return b.count-a.count; });
+  return comps;
+}
+function quadCandidate(pts, fillCount, w, h){
+  var hull = convexHull(pts);
   if(hull.length < 4) return null;
   var quad = simplifyToQuad(hull);
   if(quad.length !== 4) return null;
-  var area = polyArea(quad), frame = w*h;
-  if(area < frame*0.08 || area > frame*0.97) return null;
-  return orderCorners(quad);
+  var area = polyArea(quad), frame = w*h, ar = area/frame;
+  if(ar < 0.04 || ar > 0.92) return null;
+  var xs = quad.map(function(p){ return p.x; }), ys = quad.map(function(p){ return p.y; });
+  var minx = Math.min.apply(null, xs), maxx = Math.max.apply(null, xs);
+  var miny = Math.min.apply(null, ys), maxy = Math.max.apply(null, ys);
+  var bw = maxx-minx, bh = maxy-miny;
+  if(bw > 0.965*w && bh > 0.965*h) return null; // يغطي الإطار كله تقريباً — ليس مستمسكاً داخلياً
+  function d(a,b){ var dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
+  var s01 = d(quad[0],quad[1]), s12 = d(quad[1],quad[2]), s23 = d(quad[2],quad[3]), s30 = d(quad[3],quad[0]);
+  var aw = (s01+s23)/2, ah = (s12+s30)/2;
+  if(Math.min(aw,ah) < Math.min(w,h)*0.10) return null;
+  var aspect = Math.max(aw,ah) / Math.max(1, Math.min(aw,ah));
+  if(aspect < 1.02 || aspect > 2.9) return null; // نسب البطاقات والمستمسكات المعروفة
+  var fill = fillCount / area;
+  if(fill < 0.55) return null; // الشكل الحقيقي يملأ غلافه المحدّب تقريباً — الجدران والخلفيات المزخرفة لا تفعل
+  var aspectScore = 1 - Math.min(0.45, Math.abs(aspect-1.45)/4);
+  var score = fill*fill * (0.35 + 0.65*Math.sqrt(ar)) * aspectScore;
+  return { quad: orderCorners(quad), score: score, area: area, fill: fill,
+           minx: minx, miny: miny, maxx: maxx, maxy: maxy };
+}
+function quadsFromMask(mask, w, h, out){
+  var comps = maskComponents(mask, w, h, Math.floor(w*h*0.03));
+  for(var i=0;i<Math.min(comps.length, 6);i++){
+    var c = quadCandidate(comps[i].pts, comps[i].count, w, h);
+    if(c) out.push(c);
+  }
+}
+function edgeSupport(quad, mag, w, h, cut){
+  // نسبة نقاط أضلاع الشكل التي تقع قرب حواف قوية فعلاً (نافذة ±2 بكسل) — حدود المستمسك الحقيقية مدعومة من كل جهاتها
+  var total = 0, hit = 0;
+  for(var s=0;s<4;s++){
+    var a = quad[s], b = quad[(s+1)%4];
+    for(var t=0;t<=27;t++){
+      var x = Math.round(a.x + (b.x-a.x)*t/27), y = Math.round(a.y + (b.y-a.y)*t/27);
+      x = Math.max(1, Math.min(w-2, x)); y = Math.max(1, Math.min(h-2, y));
+      var found = false;
+      for(var dy=-2; dy<=2 && !found; dy++) for(var dx=-2; dx<=2; dx++){
+        var xx = x+dx, yy = y+dy;
+        if(xx >= 0 && xx < w && yy >= 0 && yy < h && mag[yy*w+xx] > cut){ found = true; break; }
+      }
+      total++; if(found) hit++;
+    }
+  }
+  return total ? hit/total : 0;
 }
 function detectQuadFromGray(grayIn, w, h){
   var gray = boxBlurGray(grayIn, w, h);
-  var n = w*h, thr = otsuThreshold(gray, n), i;
-  // المحاولة ١: المستمسك أفتح من الخلفية
-  var mask = new Uint8Array(n);
-  for(i=0;i<n;i++) mask[i] = gray[i] > thr ? 1 : 0;
-  var q = quadFromMask(mask, w, h);
-  if(q) return q;
-  // المحاولة ٢: المستمسك أغمق من الخلفية
-  for(i=0;i<n;i++) mask[i] = gray[i] <= thr ? 1 : 0;
-  q = quadFromMask(mask, w, h);
-  if(q) return q;
-  // المحاولة ٣: الحواف القوية (سوبل) ثم الغلاف المحدب لنقاط الحواف
-  var mag = new Float32Array(n);
-  var maxMag = 0;
+  var n = w*h, i, cands = [];
+  var thr = otsuThreshold(gray, n);
+  // خريطة الحواف أولاً — تُستخدم لطريقة المناطق ولتقييم دعم الحواف لكل مرشّح
+  var mag = new Float32Array(n), maxMag = 0;
   for(var y=1;y<h-1;y++) for(var x=1;x<w-1;x++){
     i = y*w+x;
     var gx = -gray[i-w-1] -2*gray[i-1] -gray[i+w-1] + gray[i-w+1] +2*gray[i+1] + gray[i+w+1];
@@ -1226,23 +1467,75 @@ function detectQuadFromGray(grayIn, w, h){
     var m = Math.abs(gx) + Math.abs(gy);
     mag[i] = m; if(m > maxMag) maxMag = m;
   }
+  function buildMask(pred){ var m = new Uint8Array(n); for(var j=0;j<n;j++) m[j] = pred(gray[j]) ? 1 : 0; return m; }
+  // ١) أقنعة السطوع بالمكوّنات: أوتسو بالاتجاهين + عتبة أخفّ — كل مكوّن يُقيَّم وحده فلا تبتلع الخلفيةُ البطاقة
+  quadsFromMask(buildMask(function(v){ return v > thr; }), w, h, cands);
+  quadsFromMask(buildMask(function(v){ return v <= thr; }), w, h, cands);
+  var thr2 = Math.max(0, thr - 26);
+  if(thr2 < thr) quadsFromMask(buildMask(function(v){ return v > thr2; }), w, h, cands);
+  // ٢) طريقة الحواف: المناطق المحاطة بخطوط حواف قوية — تلتقط البطاقة كاملة حتى لو كان شريطها العلوي ملوّناً
   if(maxMag > 0){
-    var edgePts = [], cut = maxMag * 0.35;
-    for(i=0;i<n;i++) if(mag[i] > cut) edgePts.push({x:i%w, y:(i/w)|0});
-    if(edgePts.length > 80){
-      var st = Math.max(1, Math.floor(edgePts.length/1500)), sm = [];
-      for(i=0;i<edgePts.length;i+=st) sm.push(edgePts[i]);
-      var hull = convexHull(sm);
-      if(hull.length >= 4){
-        var quad = simplifyToQuad(hull);
-        if(quad.length === 4){
-          var area = polyArea(quad), frame = w*h;
-          if(area > frame*0.10 && area < frame*0.97) return orderCorners(quad);
+    // عتبة حاجز أخفض من عتبة التقييم: حتى الحواف الضعيفة نسبياً (شريط ملوّن قريب اللون من الخلفية) تمنع تسرّب فيض الخارج
+    var cut = maxMag * 0.11, dil = new Uint8Array(n);
+    for(var y2=0;y2<h;y2++) for(var x2=0;x2<w;x2++){
+      i = y2*w+x2;
+      var e = mag[i] > cut || (x2>0 && mag[i-1] > cut) || (x2<w-1 && mag[i+1] > cut) || (y2>0 && mag[i-w] > cut) || (y2<h-1 && mag[i+w] > cut);
+      dil[i] = e ? 1 : 0;
+    }
+    // الخارج: كل ما يتصل بحدود الإطار دون عبور حافة قوية
+    var ext = new Uint8Array(n), stack = new Int32Array(n), sp = 0;
+    function pushExt(j){ if(!dil[j] && !ext[j]){ ext[j]=1; stack[sp++]=j; } }
+    for(var bx=0;bx<w;bx++){ pushExt(bx); pushExt((h-1)*w+bx); }
+    for(var by=0;by<h;by++){ pushExt(by*w); pushExt(by*w+w-1); }
+    while(sp>0){
+      i = stack[--sp]; var ex = i%w, ey = (i/w)|0;
+      if(ex>0) pushExt(i-1);
+      if(ex<w-1) pushExt(i+1);
+      if(ey>0) pushExt(i-w);
+      if(ey<h-1) pushExt(i+w);
+    }
+    var inner = new Uint8Array(n);
+    for(i=0;i<n;i++) inner[i] = (!dil[i] && !ext[i]) ? 1 : 0;
+    // توسيع الداخل ثلاث مرات (٨ اتجاهات): يردم خطوط الحواف الداخلية (كحدّ الشريط الملوّن أعلى البطاقة) فتندمج أجزاء المستمسك بمكوّن واحد
+    var cur = inner;
+    for(var dp=0; dp<3; dp++){
+      var nx2 = new Uint8Array(n);
+      for(var yy2=0; yy2<h; yy2++) for(var xx2=0; xx2<w; xx2++){
+        var ii = yy2*w+xx2, v = cur[ii];
+        if(!v){
+          for(var oy=-1; oy<=1 && !v; oy++) for(var ox=-1; ox<=1; ox++){
+            var ax = xx2+ox, ay = yy2+oy;
+            if(ax >= 0 && ax < w && ay >= 0 && ay < h && cur[ay*w+ax]){ v = 1; break; }
+          }
         }
+        nx2[ii] = v ? 1 : 0;
       }
+      cur = nx2;
+    }
+    quadsFromMask(cur, w, h, cands);
+  }
+  if(!cands.length) return null;
+  // دعم الحواف: المستمسك الحقيقي تحده حواف قوية من جهاته الأربع؛ مستطيل منطقة الصورة في لقطة شاشة بلا حواف على جانبي الإطار
+  if(maxMag > 0){
+    var cutS = maxMag * 0.20;
+    cands = cands.filter(function(c){
+      c.support = edgeSupport(c.quad, mag, w, h, cutS);
+      c.score *= (0.25 + 0.75 * c.support * c.support);
+      return c.support >= 0.35;
+    });
+  }
+  if(!cands.length) return null;
+  cands.sort(function(a,b){ return b.score - a.score; });
+  var best = cands[0];
+  // تفضيل الحدّ الخارجي عند الاحتواء: مرشّح أكبر يحوي الأفضل وملؤه ودعم حوافه جيدان = حدود المستمسك الحقيقية (شريط علوي ملوّن مثلاً)
+  for(var k=1;k<cands.length;k++){
+    var c = cands[k];
+    if(c.area > best.area*1.10 && c.fill >= 0.72 && (c.support === undefined || c.support >= 0.75) &&
+       c.minx <= best.minx+2 && c.miny <= best.miny+2 && c.maxx >= best.maxx-2 && c.maxy >= best.maxy-2){
+      best = c; break;
     }
   }
-  return null;
+  return best.quad;
 }
 function solveLinear(A, b){
   var n = b.length, M = [], i, j, k;
@@ -1285,7 +1578,7 @@ function applyH(H, x, y){
 
 /* ---------- تشغيل الكشف على صورة ---------- */
 function runAutoDetect(img){
-  var MAXD = 420;
+  var MAXD = 512;
   var scale = Math.min(1, MAXD / Math.max(img.naturalWidth, img.naturalHeight));
   var w = Math.max(20, Math.round(img.naturalWidth * scale));
   var h = Math.max(20, Math.round(img.naturalHeight * scale));
@@ -1415,7 +1708,13 @@ $("fileSingle").addEventListener("change", async function(){
 function nextInQueue(){
   if(!ed.queue.length) return;
   var url = ed.queue.shift();
-  var tpl = (selected() && selected().tplId && findTemplate(selected().tplId)) || findTemplate("natid");
+  var sel = selected();
+  // إذا كان العنصر المحدد إطار قالب فارغاً، تملأ الصورةُ الإطارَ نفسه بدل إنشاء عنصر جديد وترك الإطار فارغاً
+  if(sel && sel.type === "placeholder"){
+    startEditor(url, {kind:"fill", itemId:sel.id, tpl:{name:sel.name, w:sel.w, h:sel.h}});
+    return;
+  }
+  var tpl = (sel && sel.tplId && findTemplate(sel.tplId)) || findTemplate("natid");
   startEditor(url, {kind:"new", tpl:{name:tpl.name, w:tpl.w, h:tpl.h, id:tpl.id}});
 }
 function openEditorForItem(it){
@@ -1772,6 +2071,7 @@ $("exportMenu").addEventListener("click", async function(e){
   $("exportMenu").classList.remove("open");
   var kind = b.dataset.exp;
   if(kind === "pdf") exportPDF();
+  else if(kind === "word") exportWord();
   else if(kind === "png") exportPNG();
   else if(kind === "html"){
     var html = "<!doctype html>\n" + document.documentElement.outerHTML;
@@ -1973,48 +2273,123 @@ function bgRefColor(data, w, h){
   for(y=0;y<h;y++){ var j0=(y*w)*4, j1=(y*w+w-1)*4; r+=data[j0]+data[j1]; g+=data[j0+1]+data[j1+1]; b+=data[j0+2]+data[j1+2]; n+=2; }
   return [r/n, g/n, b/n];
 }
-function bgRemovePure(data, w, h, tol){
-  var n = w*h, ref = bgRefColor(data, w, h);
+function bgBorderClusters(data, w, h){
+  // عناقيد ألوان الخلفية من بكسلات الحدود — الخلفية الحقيقية قد تكون جداراً وستارة وسقفاً معاً، لا لوناً واحداً
+  var step = Math.max(1, Math.floor((2*w + 2*h) / 900));
+  var offs = [], x, y;
+  for(x=0;x<w;x+=step){ offs.push(x*4); offs.push(((h-1)*w+x)*4); }
+  for(y=0;y<h;y+=step){ offs.push((y*w)*4); offs.push((y*w+w-1)*4); }
+  var clusters = [];
+  for(var s=0;s<offs.length;s++){
+    var o = offs[s], r = data[o], g = data[o+1], b = data[o+2], found = -1;
+    for(var c=0;c<clusters.length;c++){
+      var cl = clusters[c], dr = r-cl.r, dg = g-cl.g, db = b-cl.b;
+      if(dr*dr + dg*dg + db*db < 42*42){ found = c; break; }
+    }
+    if(found < 0){ if(clusters.length < 10) clusters.push({r:r, g:g, b:b, n:1}); }
+    else { var cc = clusters[found]; cc.n++; cc.r += (r-cc.r)/cc.n; cc.g += (g-cc.g)/cc.n; cc.b += (b-cc.b)/cc.n; }
+  }
+  return clusters;
+}
+function bgClusterDist2(clusters, data, o){
+  var r = data[o], g = data[o+1], b = data[o+2], best = Infinity;
+  for(var c=0;c<clusters.length;c++){
+    var cl = clusters[c], dr = r-cl.r, dg = g-cl.g, db = b-cl.b, d = dr*dr + dg*dg + db*db;
+    if(d < best) best = d;
+  }
+  return best;
+}
+function bgRemovePure(data, w, h, tol, protect){
+  var n = w*h;
+  var clusters = bgBorderClusters(data, w, h);
+  if(!clusters.length) clusters = [{r:255, g:255, b:255, n:1}];
   var tolD = tol * 4.2, tolD2 = tolD*tolD;
+  // حارس الإضاءة: بكسل أغمق بكثير من كل ألوان الحدود لا يمكن أن يكون خلفية (يحمي الشعر الأسود والملابس الداكنة)
+  var bgMinV = Infinity;
+  clusters.forEach(function(cl){ var v = Math.max(cl.r, cl.g, cl.b); if(v < bgMinV) bgMinV = v; });
+  function distBgGuarded(o){
+    var v = Math.max(data[o], data[o+1], data[o+2]);
+    if(v < bgMinV - 60) return Infinity;
+    return bgClusterDist2(clusters, data, o);
+  }
   var mask = new Uint8Array(n);
   var stack = new Int32Array(n), sp = 0;
-  function dist2(i){
-    var o=i*4, dr=data[o]-ref[0], dg=data[o+1]-ref[1], db=data[o+2]-ref[2];
-    return dr*dr + dg*dg + db*db;
-  }
   function tryPush(i){
-    if(!mask[i] && dist2(i) <= tolD2){ mask[i]=1; stack[sp++]=i; }
+    if(!mask[i] && distBgGuarded(i*4) <= tolD2){ mask[i]=1; stack[sp++]=i; }
   }
   var x, y, i;
   for(x=0;x<w;x++){ tryPush(x); tryPush((h-1)*w+x); }
   for(y=0;y<h;y++){ tryPush(y*w); tryPush(y*w+w-1); }
   while(sp>0){
-    i = stack[--sp];
-    x = i % w; y = (i / w)|0;
+    i = stack[--sp]; x = i % w; y = (i / w)|0;
     if(x>0) tryPush(i-1);
     if(x<w-1) tryPush(i+1);
     if(y>0) tryPush(i-w);
     if(y<h-1) tryPush(i+w);
   }
-  var out = new Uint8ClampedArray(data);
-  var bgCount = 0;
+  // نموذج ألوان للمقدمة من بكسلات مركزية واثقة، ثم تصنيف البكسلات المترددة بين النموذجين
+  // (يلتقط بقايا الخلفيات المزخرفة التي توقّف عندها الفيض، دون المساس بالوجه والقميص)
+  var stride = Math.max(1, Math.floor(Math.sqrt(n / 40000)));
+  var fgClusters = [];
+  for(y=Math.floor(h*0.06); y<Math.floor(h*0.97); y+=stride) for(x=Math.floor(w*0.12); x<Math.floor(w*0.88); x+=stride){
+    i = y*w+x;
+    if(mask[i] || distBgGuarded(i*4) <= tolD2*5.3) continue;
+    var o = i*4, r = data[o], g = data[o+1], b = data[o+2], f = -1;
+    for(var c2=0;c2<fgClusters.length;c2++){
+      var fl = fgClusters[c2], dr = r-fl.r, dg = g-fl.g, db = b-fl.b;
+      if(dr*dr + dg*dg + db*db < 42*42){ f = c2; break; }
+    }
+    if(f < 0){ if(fgClusters.length < 10) fgClusters.push({r:r, g:g, b:b, n:1}); }
+    else { var fc = fgClusters[f]; fc.n++; fc.r += (r-fc.r)/fc.n; fc.g += (g-fc.g)/fc.n; fc.b += (b-fc.b)/fc.n; }
+  }
+  if(fgClusters.length){
+    var band = tolD2 * 5.3;
+    for(i=0;i<n;i++){
+      if(mask[i]) continue;
+      var db2 = distBgGuarded(i*4);
+      if(db2 <= band && db2 < bgClusterDist2(fgClusters, data, i*4) * 0.85) mask[i] = 1;
+    }
+  }
+  // حماية منطقة الوجه: لا تُزال ولا تُبيَّض أبداً مهما تشابه لونها مع الخلفية
+  if(protect && protect.rx > 0 && protect.ry > 0){
+    var px0 = Math.max(0, Math.floor(protect.cx - protect.rx)), px1 = Math.min(w-1, Math.ceil(protect.cx + protect.rx));
+    var py0 = Math.max(0, Math.floor(protect.cy - protect.ry)), py1 = Math.min(h-1, Math.ceil(protect.cy + protect.ry));
+    for(y=py0;y<=py1;y++) for(x=px0;x<=px1;x++){
+      var dx = (x - protect.cx) / protect.rx, dy = (y - protect.cy) / protect.ry;
+      if(dx*dx + dy*dy <= 1) mask[y*w+x] = 0;
+    }
+  }
+  // ملء الثقوب: أي «خلفية» محاطة بالمقدمة ولا تتصل بحدود الصورة هي جزيرة داخلية → تبقى مقدمة (يمنع تنقيط الوجه والشعر)
+  var reach = new Uint8Array(n); sp = 0;
+  function pushReach(j){ if(mask[j] && !reach[j]){ reach[j]=1; stack[sp++]=j; } }
+  for(x=0;x<w;x++){ pushReach(x); pushReach((h-1)*w+x); }
+  for(y=0;y<h;y++){ pushReach(y*w); pushReach(y*w+w-1); }
+  while(sp>0){
+    i = stack[--sp]; x = i % w; y = (i / w)|0;
+    if(x>0) pushReach(i-1);
+    if(x<w-1) pushReach(i+1);
+    if(y>0) pushReach(i-w);
+    if(y<h-1) pushReach(i+w);
+  }
+  for(i=0;i<n;i++) if(mask[i] && !reach[i]) mask[i] = 0;
+  // الإخراج: الخلفية أبيض نقي #FFFFFF خالص، وتنعيم خفيف جداً لحواف المقدمة الملاصقة فقط (لا يأكل الشعر)
+  var out = new Uint8ClampedArray(data), bgCount = 0;
   for(i=0;i<n;i++){
-    var o = i*4;
-    if(mask[i]){ out[o]=255; out[o+1]=255; out[o+2]=255; out[o+3]=255; bgCount++; }
+    var oo = i*4;
+    if(mask[i]){ out[oo]=255; out[oo+1]=255; out[oo+2]=255; out[oo+3]=255; bgCount++; }
     else{
-      // تنعيم الحواف + تنظيف انسكاب لون الخلفية: مزج جزئي نحو الأبيض للبكسلات الملاصقة للخلفية
       x = i % w; y = (i / w)|0;
       var nearBg = (x>0 && mask[i-1]) || (x<w-1 && mask[i+1]) || (y>0 && mask[i-w]) || (y<h-1 && mask[i+w]);
       if(nearBg){
-        var d = Math.sqrt(dist2(i));
-        var blend = Math.max(0, Math.min(1, (tolD*1.7 - d) / (tolD*0.8))) * 0.8;
+        var d = Math.sqrt(distBgGuarded(oo));
+        var blend = Math.max(0, Math.min(1, (tolD*1.45 - d) / (tolD*0.7))) * 0.45;
         if(blend > 0){
-          out[o]   = out[o]   + (255 - out[o])   * blend;
-          out[o+1] = out[o+1] + (255 - out[o+1]) * blend;
-          out[o+2] = out[o+2] + (255 - out[o+2]) * blend;
+          out[oo]   += (255 - out[oo])   * blend;
+          out[oo+1] += (255 - out[oo+1]) * blend;
+          out[oo+2] += (255 - out[oo+2]) * blend;
         }
       }
-      out[o+3] = 255;
+      out[oo+3] = 255;
     }
   }
   return { data: out, mask: mask, bgCount: bgCount };
@@ -2150,8 +2525,8 @@ var SUIT_PRESETS = {
 var ps = {
   open:false, dataURL:null, srcW:0, srcH:0,
   work:null, orig:null, tool:"pan", size:"6",
-  view:{ cx:0.5, cy:0.42, hFrac:0.92, ox:0, oy:0, dispScale:1 },
-  suitOn:true, suitTop:0.56, suitScale:1.08,
+  view:{ cx:0.5, cy:0.40, hFrac:0.92, ox:0, oy:0, dispScale:1 },
+  suitOn:true, suitTop:0.68, suitScale:1.08,
   suit:"#17181c", shirt:"#ffffff", tie:"#a41623", tieOn:true,
   enhance:false, cut:true, undoStack:[], redoStack:[]
 };
@@ -2190,7 +2565,7 @@ async function openPhotoStudio(dataURL){
   ps.work = document.createElement("canvas"); ps.work.width = W; ps.work.height = H;
   ps.work.getContext("2d").drawImage(ps.orig, 0, 0);
   var cv = $("psCanvas"); cv.width = W; cv.height = H;
-  ps.view = { cx:0.5, cy:0.42, hFrac:0.92, ox:0, oy:0, dispScale:1 };
+  ps.view = { cx:0.5, cy:0.40, hFrac:0.92, ox:0, oy:0, dispScale:1 };
   ps.undoStack = []; ps.redoStack = [];
   ps.enhance = false; $("psEnhance").classList.remove("on");
   $("psBefore").src = dataURL;
@@ -2284,11 +2659,12 @@ function removeBgNow(auto){
     var ctx = ps.work.getContext("2d", { willReadFrequently:true });
     var imgData = ctx.getImageData(0, 0, ps.work.width, ps.work.height);
     var tol = parseInt($("psTol").value, 10) || 32;
-    var res = bgRemovePure(imgData.data, ps.work.width, ps.work.height, tol);
+    var protect = { cx: ps.work.width * 0.5, cy: ps.work.height * 0.40, rx: ps.work.width * 0.185, ry: ps.work.height * 0.245 };
+    var res = bgRemovePure(imgData.data, ps.work.width, ps.work.height, tol, protect);
     imgData.data.set(res.data);
     ctx.putImageData(imgData, 0, 0);
     var pct = Math.round(res.bgCount / (ps.work.width * ps.work.height) * 100);
-    $("psStatus").textContent = "✓ صارت الخلفية بيضاء نقية #FFFFFF (أُزيل " + pct + "% من الصورة) — صحّح الحواف بالفرشاة إذا لزم";
+    $("psStatus").textContent = "✓ صارت الخلفية بيضاء نقية #FFFFFF (أُزيل " + pct + "% من الصورة) — منطقة الوجه محميّة ولم تُمسّ؛ صحّح أي بقايا حول الشعر بالفرشاة إذا لزم";
     if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
     updatePsView();
   }, 40);
@@ -2475,15 +2851,24 @@ function placeCopies(kind){
   var url = cv.toDataURL("image/png");
   var sel = $("psCopies").value;
   var n = sel === "auto" ? spec.copies : parseInt(sel, 10);
-  var ps2 = pageSize(), gap = 3;
-  var cols = Math.max(1, Math.floor((ps2.w - marginMm * 2 + gap) / (spec.w + gap)));
+  var ps2 = pageSize();
+  // مواضع خالية فعلياً: تُمسح الورقة موضعاً موضعاً وتُتخطى الأماكن المشغولة بعناصر موجودة أو بنسخ وُضعت للتو
+  var occupied = items.slice();
+  function collides(nx, ny){
+    return occupied.some(function(o){ return nx < o.x + o.w + 2 && nx + spec.w + 2 > o.x && ny < o.y + o.h + 2 && ny + spec.h + 2 > o.y; });
+  }
   var placed = 0;
   for(var i = 0; i < n; i++){
-    var col = i % cols, row = Math.floor(i / cols);
-    var x = marginMm + col * (spec.w + gap), y = marginMm + row * (spec.h + gap);
-    if(y + spec.h > ps2.h - 2) break;
-    var it = addItem({ type:"image", name: spec.name, w: spec.w, h: spec.h, x: x, y: y, img: url, orig: null, corners: null, cut: ps.cut });
+    var spot = null;
+    for(var yy = marginMm; yy + spec.h <= ps2.h - 2 && !spot; yy += 3){
+      for(var xx = marginMm; xx + spec.w <= ps2.w - 2; xx += 3){
+        if(!collides(xx, yy)){ spot = {x:xx, y:yy}; break; }
+      }
+    }
+    if(!spot) spot = findFreeSpot(spec.w, spec.h);
+    var it = addItem({ type:"image", name: spec.name, w: spec.w, h: spec.h, x: spot.x, y: spot.y, img: url, orig: null, corners: null, cut: ps.cut });
     it.z = zCounter++;
+    occupied.push(it);
     placed++;
   }
   renderItems();
@@ -2492,6 +2877,227 @@ function placeCopies(kind){
 }
 $("psPlace6").addEventListener("click", function(){ placeCopies("6"); });
 $("psPlace8").addEventListener("click", function(){ placeCopies("8"); });
+</script>
+<script>
+"use strict";
+/* =========================================================
+   تصدير Word ‏(.docx) — يُبنى محلياً بالكامل (ZIP + XML) بدون أي مكتبة خارجية،
+   وواجهة الهاتف: درج المستمسكات + ورقتا الإعدادات والتصدير + التنقل السفلي.
+   === DOCX-BEGIN === (دوال نقية قابلة للاختبار)
+   ========================================================= */
+var DOCX_CRC_TABLE = null;
+function docxCrc32(bytes){
+  if(!DOCX_CRC_TABLE){
+    DOCX_CRC_TABLE = new Int32Array(256);
+    for(var n=0;n<256;n++){
+      var c = n;
+      for(var k=0;k<8;k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      DOCX_CRC_TABLE[n] = c;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for(var i=0;i<bytes.length;i++) crc = DOCX_CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function docxZip(files){
+  // files: [{name, bytes:Uint8Array}] — أرشيف ZIP بطريقة التخزين (Store) مع CRC32 لكل ملف
+  var enc = new TextEncoder();
+  var chunks = [], centrals = [], offset = 0;
+  function u16(v){ return [v & 0xFF, (v >>> 8) & 0xFF]; }
+  function u32(v){ return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+  function push(arr){ var b = (arr instanceof Uint8Array) ? arr : new Uint8Array(arr); chunks.push(b); offset += b.length; }
+  files.forEach(function(f){
+    var nameB = enc.encode(f.name);
+    var crc = docxCrc32(f.bytes), size = f.bytes.length;
+    centrals.push({ nameB: nameB, crc: crc, size: size, off: offset });
+    push([].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(size), u32(size), u16(nameB.length), u16(0)));
+    push(nameB); push(f.bytes);
+  });
+  var cdStart = offset;
+  centrals.forEach(function(c){
+    push([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c.crc), u32(c.size), u32(c.size), u16(c.nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.off)));
+    push(c.nameB);
+  });
+  push([].concat(u32(0x06054b50), u16(0), u16(0), u16(centrals.length), u16(centrals.length), u32(offset - cdStart), u32(cdStart), u16(0)));
+  var out = new Uint8Array(offset), pos = 0;
+  chunks.forEach(function(b){ out.set(b, pos); pos += b.length; });
+  return out;
+}
+function buildDocxFiles(itemsData, page){
+  // itemsData: [{x,y,w,h,rot,bytes,ext}] و page: {w,h} — الكل بالمليمتر؛ الصور مثبّتة بمواضعها الحقيقية من زاوية الصفحة
+  var EMU = 36000, rels = [], mediaFiles = [], bodyXml = "";
+  itemsData.forEach(function(it, idx){
+    var id = idx + 1, rid = "rId" + id, mediaName = "image" + id + "." + it.ext;
+    mediaFiles.push({ name: "word/media/" + mediaName, bytes: it.bytes });
+    rels.push('<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + mediaName + '"/>');
+    var cx = Math.round(it.w * EMU), cy = Math.round(it.h * EMU);
+    var x = Math.round(it.x * EMU), y = Math.round(it.y * EMU);
+    var rot = it.rot ? ' rot="' + Math.round(it.rot * 60000) + '"' : "";
+    bodyXml += '<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:drawing>' +
+      '<wp:anchor simplePos="0" relativeHeight="' + idx + '" behindDoc="0" locked="0" layoutInCell="0" allowOverlap="1">' +
+      '<wp:simplePos x="0" y="0"/>' +
+      '<wp:positionH relativeFrom="page"><wp:posOffset>' + x + '</wp:posOffset></wp:positionH>' +
+      '<wp:positionV relativeFrom="page"><wp:posOffset>' + y + '</wp:posOffset></wp:positionV>' +
+      '<wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>' +
+      '<wp:docPr id="' + id + '" name="mustamsak' + id + '"/>' +
+      '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>' +
+      '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:pic><pic:nvPicPr><pic:cNvPr id="' + id + '" name="' + mediaName + '"/><pic:cNvPicPr/></pic:nvPicPr>' +
+      '<pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm' + rot + '><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
+      '</pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>';
+  });
+  var pgW = Math.round(page.w / 25.4 * 1440), pgH = Math.round(page.h / 25.4 * 1440);
+  var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<w:body>' + bodyXml +
+    '<w:sectPr><w:pgSz w:w="' + pgW + '" w:h="' + pgH + '"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>' +
+    '</w:body></w:document>';
+  var hasPng = itemsData.some(function(it){ return it.ext === "png"; });
+  var hasJpg = itemsData.some(function(it){ return it.ext === "jpg"; });
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    (hasPng ? '<Default Extension="png" ContentType="image/png"/>' : '') +
+    (hasJpg ? '<Default Extension="jpg" ContentType="image/jpeg"/>' : '') +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+    '</Types>';
+  var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+    '</Relationships>';
+  var docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels.join("") + '</Relationships>';
+  var enc = new TextEncoder();
+  return [
+    { name: "[Content_Types].xml", bytes: enc.encode(ct) },
+    { name: "_rels/.rels", bytes: enc.encode(rootRels) },
+    { name: "word/document.xml", bytes: enc.encode(documentXml) },
+    { name: "word/_rels/document.xml.rels", bytes: enc.encode(docRels) }
+  ].concat(mediaFiles);
+}
+/* === DOCX-END === */
+
+function placeholderDocxPNG(it){
+  var dpi = 150;
+  var W = Math.max(40, Math.round(it.w / 25.4 * dpi)), H = Math.max(40, Math.round(it.h / 25.4 * dpi));
+  var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  var ctx = cv.getContext("2d");
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#bbbbbb"; ctx.setLineDash([8, 6]); ctx.lineWidth = 2;
+  ctx.strokeRect(3, 3, W - 6, H - 6); ctx.setLineDash([]);
+  ctx.fillStyle = "#888888"; ctx.font = "700 " + Math.max(13, Math.round(H * 0.09)) + "px Tahoma, Arial";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(it.name, W / 2, H / 2, W * 0.92);
+  return dataURLToBytes(cv.toDataURL("image/png"));
+}
+async function exportWord(){
+  if(!items.length){ toast("الصفحة فارغة — أضف مستمسكاً أولاً"); return; }
+  toast("جارٍ تجهيز ملف Word ‏(DOCX) بالمقاس الحقيقي على A4…");
+  await new Promise(function(r){ setTimeout(r, 30); });
+  try{
+    var ps = pageSize();
+    var sorted = items.slice().sort(function(a, b){ return a.z - b.z; });
+    var data = [];
+    for(var i=0;i<sorted.length;i++){
+      var it = sorted[i], bytes, ext;
+      if(it.type === "image" && it.img){
+        ext = it.img.indexOf("image/png") >= 0 ? "png" : "jpg";
+        bytes = dataURLToBytes(it.img);
+      } else { ext = "png"; bytes = placeholderDocxPNG(it); }
+      data.push({ x: it.x, y: it.y, w: it.w, h: it.h, rot: it.rot || 0, bytes: bytes, ext: ext });
+    }
+    var zip = docxZip(buildDocxFiles(data, { w: ps.w, h: ps.h }));
+    downloadBlob(new Blob([zip], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), "mustamsakat-" + pageKey + ".docx");
+    toast("تم تنزيل ملف Word — صفحة A4 والصور بمقاساتها ومواضعها الحقيقية بالمليمتر");
+  }catch(e){ toast("تعذّر تجهيز ملف Word على هذا الجهاز"); }
+}
+
+/* ---------- واجهة الهاتف: نقل الأدوات إلى الدرج والإعدادات، والتنقل ---------- */
+(function(){
+  var mq = window.matchMedia("(max-width: 560px)");
+  var topRow = document.querySelector(".topbar-row");
+  var toolbar2 = document.querySelector(".toolbar2");
+  var headerEl = document.querySelector(".topbar");
+  var tbSpacer = toolbar2 ? toolbar2.querySelector(".spacer") : null;
+  function toMobile(){
+    var da = $("drawerActions"); if(!da) return;
+    ["btnTemplates", "btnAddImage", "btnAddPair", "btnArrange", "btnClear"].forEach(function(id){
+      var el = $(id); if(el) da.appendChild(el);
+    });
+    var st = $("settingsTheme"); if(st) st.appendChild($("btnTheme"));
+    var sb = $("settingsBody"); if(sb && toolbar2) sb.appendChild(toolbar2);
+  }
+  function toDesktop(){
+    if(toolbar2 && headerEl) headerEl.appendChild(toolbar2);
+    if(topRow){
+      var photo = $("btnPhotoStudio");
+      ["btnTemplates", "btnAddImage", "btnAddPair"].forEach(function(id){
+        var el = $(id); if(el) topRow.insertBefore(el, photo);
+      });
+      var th = $("btnTheme"); if(th) topRow.appendChild(th);
+    }
+    if(toolbar2 && tbSpacer){
+      var ba = $("btnArrange"), bc = $("btnClear");
+      if(ba) toolbar2.insertBefore(ba, tbSpacer);
+      if(bc) toolbar2.insertBefore(bc, tbSpacer);
+    }
+  }
+  function applyLayout(){ if(mq.matches) toMobile(); else toDesktop(); }
+  if(mq.addEventListener) mq.addEventListener("change", applyLayout);
+  else if(mq.addListener) mq.addListener(applyLayout);
+  applyLayout();
+
+  function openDrawer(){ $("drawer").classList.add("open"); $("drawerScrim").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false"); }
+  function closeDrawer(){ $("drawer").classList.remove("open"); $("drawerScrim").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); }
+  $("btnMenu").addEventListener("click", openDrawer);
+  $("drawerClose").addEventListener("click", closeDrawer);
+  $("drawerScrim").addEventListener("click", closeDrawer);
+  $("drawerActions").addEventListener("click", function(e){ if(e.target.closest(".btn")) closeDrawer(); });
+
+  $("navDocs").addEventListener("click", openDrawer);
+  $("navPhoto").addEventListener("click", function(){ $("btnPhotoStudio").click(); });
+  $("navExport").addEventListener("click", function(){ openOverlay("exportOverlay"); });
+  $("navSettings").addEventListener("click", function(){ openOverlay("settingsOverlay"); });
+  $("fabAdd").addEventListener("click", function(){ $("btnAddImage").click(); });
+  $("railTpl").addEventListener("click", function(){ $("btnTemplates").click(); });
+  $("railPair").addEventListener("click", function(){ $("btnAddPair").click(); });
+  $("railArrange").addEventListener("click", function(){ $("btnArrange").click(); });
+  $("railTheme").addEventListener("click", function(){
+    $("btnTheme").click();
+    if(this.childNodes[0]) this.childNodes[0].textContent = document.documentElement.classList.contains("dark") ? "☀️" : "🌙";
+  });
+  $("setResetConsent").addEventListener("click", function(){ closeOverlay("settingsOverlay"); $("btnResetConsent").click(); });
+  $("setWipeData").addEventListener("click", function(){ closeOverlay("settingsOverlay"); $("btnWipeData").click(); });
+  document.querySelectorAll("[data-exp2]").forEach(function(b){
+    b.addEventListener("click", function(){
+      closeOverlay("exportOverlay");
+      var kind = b.dataset.exp2;
+      if(kind === "pdf") exportPDF();
+      else if(kind === "word") exportWord();
+      else if(kind === "png") exportPNG();
+      else if(kind === "html"){
+        var html = "<!doctype html>\n" + document.documentElement.outerHTML;
+        downloadBlob(new Blob([html], { type: "text/html" }), "iraqi-documents-studio.html");
+        toast("تم تنزيل نسخة البرنامج — ملف واحد يعمل بدون إنترنت");
+      }
+    });
+  });
+  var adjBtn = $("edAdjBtn");
+  if(adjBtn) adjBtn.addEventListener("click", function(){
+    var open = $("edAdj").classList.toggle("open");
+    adjBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    adjBtn.textContent = open ? "⚙ تعديلات الصورة ▴" : "⚙ تعديلات الصورة ▾";
+  });
+  // التنبيهات لا تغطي أزرار المحرر: تُرفع إلى الأعلى أثناء فتح محرر القص أو استوديو الصور
+  var mo = new MutationObserver(function(){
+    var open = $("editor").classList.contains("open") || $("photoStudio").classList.contains("open");
+    document.body.classList.toggle("ed-open", open);
+  });
+  mo.observe($("editor"), { attributes: true, attributeFilter: ["class"] });
+  mo.observe($("photoStudio"), { attributes: true, attributeFilter: ["class"] });
+})();
 </script>
 </body>
 </html>
