@@ -265,6 +265,27 @@
     cursor:grab; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.5); padding:0; min-height:32px;
     touch-action:none;
   }
+  .handle.active{transform:scale(1.3); background:var(--red-dark);}
+  /* ---------- عدسة مكبّرة عند الضغط على أي نقطة مرقّمة ---------- */
+  .loupe{
+    position:fixed; width:172px; height:172px; border-radius:50%;
+    border:3px solid #fff; box-shadow:0 12px 32px rgba(0,0,0,.6), 0 0 0 2.5px var(--red);
+    overflow:hidden; display:none; z-index:2900; pointer-events:none; background:#0c0b0c;
+  }
+  .loupe.show{display:block;}
+  .loupe canvas{width:100%; height:100%; display:block;}
+  .loupe .cross-h{position:absolute; left:0; right:0; top:50%; height:1.5px; margin-top:-.75px; background:rgba(224,49,56,.9); z-index:2;}
+  .loupe .cross-v{position:absolute; top:0; bottom:0; left:50%; width:1.5px; margin-left:-.75px; background:rgba(224,49,56,.9); z-index:2;}
+  .loupe .cdot{
+    position:absolute; left:50%; top:50%; width:10px; height:10px; margin:-6.5px 0 0 -6.5px;
+    border:2px solid #fff; border-radius:50%; box-shadow:0 0 0 1.5px var(--red); z-index:2;
+  }
+  .loupe-num{
+    position:absolute; top:7px; left:50%; transform:translateX(-50%); z-index:3;
+    background:var(--red); color:#fff; font-weight:800; font-size:15px; line-height:1;
+    min-width:30px; height:30px; padding:0 9px; border-radius:99px; border:2px solid #fff;
+    display:flex; align-items:center; justify-content:center;
+  }
   .ed-controls{
     background:#1d1a1e; padding:12px; display:flex; flex-direction:column; gap:10px;
     max-height:46vh; overflow:auto;
@@ -611,7 +632,7 @@
       <h3>١) أضف مستمسكك</h3>
       <p>اختر قالباً جاهزاً بالمقاس الرسمي، أو اضغط «إضافة صورة» واختر صورة المستمسك المصوَّرة بالموبايل. يفتح محرر القصّ مباشرة.</p>
       <h3>٢) التحديد التلقائي للزوايا</h3>
-      <p>المحرر يكتشف زوايا المستمسك الأربع تلقائياً بخوارزمية رؤية حاسوبية تعمل <b>محلياً داخل متصفحك</b> (تحليل حواف وسطوع الصورة وتركيب الشكل الرباعي). إذا لم تنجح المحاولة، اسحب النقاط المرقّمة ١–٤ يدوياً إلى زوايا المستمسك ثم اضغط «تطبيق القص».</p>
+      <p>المحرر يكتشف زوايا المستمسك الأربع تلقائياً بخوارزمية رؤية حاسوبية تعمل <b>محلياً داخل متصفحك</b> (تحليل حواف وسطوع الصورة وتركيب الشكل الرباعي). إذا لم تنجح المحاولة، اسحب النقاط المرقّمة ١–٤ يدوياً إلى زوايا المستمسك ثم اضغط «تطبيق القص» — وعند الضغط على أي نقطة يظهر فوق إصبعك <b>مكبّر كبير</b> فيه الصورة مكبّرة وخطّا تصويب عند موضع النقطة بالضبط حتى تضعها بدقة، ويختفي المكبّر فور ما ترفع إصبعك.</p>
       <h3>٣) الخصوصية</h3>
       <p>صور مستمسكاتك <b>لا تُرفع إلى أي خادم ولا تُرسل لأي جهة</b> — كل المعالجة تتم على جهازك، والبرنامج يعمل كاملاً بدون إنترنت.</p>
       <h3>٤) الارتباط بـ Muse</h3>
@@ -682,6 +703,11 @@
       <span id="edTarget" style="font-size:13px; color:#cfc9cf; font-weight:700;"></span>
     </div>
   </div>
+  <div class="loupe" id="edLoupe" aria-hidden="true">
+    <canvas id="edLoupeCv" width="344" height="344"></canvas>
+    <div class="cross-h"></div><div class="cross-v"></div><div class="cdot"></div>
+    <div class="loupe-num" id="edLoupeNum">1</div>
+  </div>
 </div>
 
 <style>
@@ -691,7 +717,7 @@
   #psBefore{position:absolute; display:none; pointer-events:none;}
   #psSuitCv{position:absolute; inset:0; pointer-events:none;}
   .ps-guide{position:absolute; inset:0; pointer-events:none; z-index:3;}
-  .ps-guide .oval{position:absolute; left:50%; top:44%; width:60%; height:66%; transform:translate(-50%,-50%); border:2px dashed rgba(192,39,45,.65); border-radius:50%;}
+  .ps-guide .oval{position:absolute; left:50%; top:39.5%; width:54%; height:61%; transform:translate(-50%,-50%); border:2px dashed rgba(192,39,45,.65); border-radius:50%;}
   .ps-guide .gl{position:absolute; left:6%; right:6%; top:8%; border-top:1.5px dashed rgba(46,125,50,.7);}
   .ps-guide .gl span{position:absolute; top:-9px; inset-inline-start:0; font-size:10px; color:#2e7d32; background:rgba(255,255,255,.85); padding:0 5px; border-radius:6px; font-weight:700; line-height:1.5;}
   .ps-toggle.on{background:var(--red); border-color:var(--red); color:#fff;}
@@ -1873,6 +1899,39 @@ $("adjWht").addEventListener("input", function(){
   });
 });
 
+/* عدسة مكبّرة: عند الضغط على أي نقطة مرقّمة تظهر كبيرة فوق الإصبع
+   بصورة مكبّرة وخطَّي تصويب عند موضع النقطة بالضبط، وتختفي عند الإفلات */
+var loupeCv = $("edLoupeCv"), loupeCtx = loupeCv.getContext("2d");
+function updateLoupe(cx, cy){
+  if(!edDrag || !ed.img) return;
+  var loupe = $("edLoupe");
+  var p = ed.corners[edDrag.idx];
+  var dispW = $("edImg").clientWidth || 1;
+  var natW = ed.img.naturalWidth, natH = ed.img.naturalHeight;
+  var S = loupeCv.width, ZOOM = 3;
+  var srcW = (loupe.clientWidth / ZOOM) * (natW / dispW);
+  var scale = S / srcW;
+  loupeCtx.save();
+  loupeCtx.fillStyle = "#0c0b0c";
+  loupeCtx.fillRect(0, 0, S, S);
+  try{ loupeCtx.filter = edFilterStr(); }catch(err){}
+  loupeCtx.drawImage(ed.img, S/2 - p.x * natW * scale, S/2 - p.y * natH * scale, natW * scale, natH * scale);
+  loupeCtx.restore();
+  var size = loupe.clientWidth, gap = 56;
+  var left = Math.max(8, Math.min(window.innerWidth - size - 8, cx - size / 2));
+  var top = cy - gap - size;
+  if(top < 8) top = cy + gap;
+  top = Math.max(8, Math.min(window.innerHeight - size - 8, top));
+  loupe.style.left = left + "px";
+  loupe.style.top = top + "px";
+}
+function showLoupe(idx, cx, cy){
+  $("edLoupeNum").textContent = String(idx + 1);
+  $("edLoupe").classList.add("show");
+  updateLoupe(cx, cy);
+}
+function hideLoupe(){ $("edLoupe").classList.remove("show"); }
+
 /* سحب المقابض */
 var edDrag = null;
 document.querySelectorAll(".handle").forEach(function(hEl){
@@ -1880,6 +1939,8 @@ document.querySelectorAll(".handle").forEach(function(hEl){
     e.preventDefault();
     edDrag = { idx: parseInt(hEl.dataset.h, 10) };
     hEl.setPointerCapture(e.pointerId);
+    hEl.classList.add("active");
+    showLoupe(edDrag.idx, e.clientX, e.clientY);
   });
   hEl.addEventListener("pointermove", function(e){
     if(!edDrag || edDrag.idx !== parseInt(hEl.dataset.h, 10)) return;
@@ -1887,9 +1948,11 @@ document.querySelectorAll(".handle").forEach(function(hEl){
     var nx = (e.clientX - r.left)/r.width, ny = (e.clientY - r.top)/r.height;
     ed.corners[edDrag.idx] = { x: Math.max(-0.05, Math.min(1.05, nx)), y: Math.max(-0.05, Math.min(1.05, ny)) };
     positionHandles();
+    updateLoupe(e.clientX, e.clientY);
   });
-  hEl.addEventListener("pointerup", function(){ edDrag = null; });
-  hEl.addEventListener("pointercancel", function(){ edDrag = null; });
+  function endDrag(){ edDrag = null; hEl.classList.remove("active"); hideLoupe(); }
+  hEl.addEventListener("pointerup", endDrag);
+  hEl.addEventListener("pointercancel", endDrag);
 });
 
 function autoDetectIntoEditor(silent){
@@ -2623,7 +2686,7 @@ var SUIT_PRESETS = {
 var ps = {
   open:false, dataURL:null, srcW:0, srcH:0,
   work:null, orig:null, tool:"pan", size:"6",
-  view:{ cx:0.5, cy:0.40, hFrac:0.92, ox:0, oy:0, dispScale:1 },
+  view:{ cx:0.5, cy:0.45, hFrac:1.0, ox:0, oy:0, dispScale:1 },
   suitOn:true, suitTop:0.68, suitScale:1.08,
   suit:"#17181c", shirt:"#ffffff", tie:"#a41623", tieOn:true,
   enhance:false, white:0, cut:true, undoStack:[], redoStack:[]
@@ -2663,7 +2726,7 @@ async function openPhotoStudio(dataURL){
   ps.work = document.createElement("canvas"); ps.work.width = W; ps.work.height = H;
   ps.work.getContext("2d").drawImage(ps.orig, 0, 0);
   var cv = $("psCanvas"); cv.width = W; cv.height = H;
-  ps.view = { cx:0.5, cy:0.40, hFrac:0.92, ox:0, oy:0, dispScale:1 };
+  ps.view = { cx:0.5, cy:0.45, hFrac:1.0, ox:0, oy:0, dispScale:1 };
   ps.undoStack = []; ps.redoStack = [];
   ps.enhance = false; $("psEnhance").classList.remove("on");
   ps.white = 0; $("psWht").value = 0; $("psWhtVal").textContent = "0%";
@@ -2752,43 +2815,149 @@ function pushUndo(){
     ps.redoStack = [];
   }catch(e){}
 }
-/* تأطير تلقائي من قناع الإزالة: نجد أعلى الرأس وعرضه ونقدّر موضع الذقن،
-   ثم نضبط الإطار (رأس وأكتاف: أعلى الرأس عند 8% والذقن عند 79%) وننزل القاط تحت الذقن دائماً */
-function autoFrameFromMask(mask, w, h){
-  var rowFg = new Int32Array(h), totalFg = 0, x, y;
+/* تحليل صورة الشخص الظلّية من قناع الإزالة (mask: ١ = خلفية):
+   يتتبّع كتلة الجسم الرئيسية صفّاً صفّاً بسلسلة متداخلة أفقياً مع الصف السابق،
+   فيجد أعلى الرأس وعرضه ومركزه، والذقن عند أول تضيّق مستمر تحت أعرض نقطة (الرقبة) —
+   لا يتأثر بجزر منفصلة كالستائر لأنها لا تتداخل مع كتلة الجسم */
+function personProfile(mask, w, h){
+  var totalFg = 0, headTop = -1, y, x;
   for(y=0;y<h;y++){
-    var c = 0;
-    for(x=0;x<w;x++) if(!mask[y*w+x]) c++;
-    rowFg[y] = c; totalFg += c;
+    var base = y*w, longest = 0, run = 0;
+    for(x=0;x<w;x++){
+      if(!mask[base+x]){ totalFg++; run++; if(run>longest) longest=run; }
+      else run = 0;
+    }
+    if(headTop < 0 && longest > w*0.04) headTop = y;
   }
-  if(totalFg < w*h*0.04 || totalFg > w*h*0.95) return false;
-  var headTop = -1;
-  for(y=0;y<h;y++){ if(rowFg[y] > w*0.02){ headTop = y; break; } }
-  if(headTop < 0) return false;
-  var fgBottom = headTop;
-  for(y=h-1;y>headTop;y--){ if(rowFg[y] > w*0.02){ fgBottom = y; break; } }
-  var headW = 0, cxSum = 0, cxN = 0;
-  var scanTo = Math.min(h-1, headTop + Math.round((fgBottom-headTop)*0.38));
-  for(y=headTop;y<=scanTo;y++){
-    var minx = w, maxx = -1;
-    for(x=0;x<w;x++) if(!mask[y*w+x]){ if(x<minx) minx = x; if(x>maxx) maxx = x; }
-    if(maxx > minx){
-      var rw = maxx - minx + 1;
-      if(rw > headW) headW = rw;
-      if(y < headTop + (scanTo-headTop)*0.5){ cxSum += (minx+maxx)/2; cxN++; }
+  if(headTop < 0 || totalFg < w*h*0.03 || totalFg > w*h*0.97) return null;
+  var prof = [], px0 = -1, px1 = -1, gap = 0, maxGap = Math.max(4, Math.round(h*0.012));
+  for(y=headTop;y<h;y++){
+    var b2 = y*w, runs = [], rs = -1;
+    for(x=0;x<=w;x++){
+      var fg = x<w && !mask[b2+x];
+      if(fg){ if(rs<0) rs = x; }
+      else if(rs>=0){ runs.push([rs, x-1]); rs = -1; }
+    }
+    var pick = null, rj;
+    if(px0 < 0){
+      for(rj=0;rj<runs.length;rj++) if(!pick || (runs[rj][1]-runs[rj][0]) > (pick[1]-pick[0])) pick = runs[rj];
+    } else {
+      var bestOv = -Infinity;
+      for(rj=0;rj<runs.length;rj++){
+        var ov = Math.min(runs[rj][1], px1) - Math.max(runs[rj][0], px0);
+        if(ov > bestOv){ bestOv = ov; pick = runs[rj]; }
+      }
+      if(bestOv < -w*0.06) pick = null;
+    }
+    if(pick){ prof.push({y:y, x0:pick[0], x1:pick[1], w:pick[1]-pick[0]+1}); px0 = pick[0]; px1 = pick[1]; gap = 0; }
+    else {
+      gap++;
+      if(gap > maxGap) break;
+      if(px0 >= 0) prof.push({y:y, x0:px0, x1:px1, w:px1-px0+1});
     }
   }
-  if(headW < w*0.06 || headW > w*0.8) return false;
-  var chin = headTop + headW * 1.32;
-  var maxChin = headTop + (fgBottom-headTop) * 0.66;
-  if(chin > maxChin) chin = maxChin;
-  if(chin <= headTop + 10) return false;
-  var visH = (chin - headTop) / 0.71;
-  var visTop = headTop - visH * 0.08;
-  ps.view.hFrac = Math.max(0.3, Math.min(1.2, visH / h));
-  ps.view.cy = Math.max(0, Math.min(1, (visTop + visH/2) / h));
-  if(cxN) ps.view.cx = Math.max(0.2, Math.min(0.8, (cxSum/cxN) / w));
-  ps.suitTop = 0.82; // تحت الذقن (79%) بهامش آمن — لا يغطي الوجه أبداً
+  if(prof.length < h*0.05) return null;
+  var bodyH = prof[prof.length-1].y - headTop + 1;
+  var headZone = Math.max(10, Math.round(bodyH*0.34));
+  var headW = 0, cxSum = 0, cxN = 0, argMaxY = headTop, i;
+  for(i=0;i<prof.length && prof[i].y < headTop + headZone;i++){
+    if(prof[i].w > headW){ headW = prof[i].w; argMaxY = prof[i].y; }
+    cxSum += (prof[i].x0 + prof[i].x1)/2; cxN++;
+  }
+  if(headW < w*0.05 || headW > w*0.92) return null;
+  var chin = 0, need = Math.max(3, Math.round(headW*0.05)), below = 0, j;
+  for(j=0;j<prof.length;j++){
+    if(prof[j].y <= argMaxY) continue;
+    if(prof[j].w < headW*0.70){ below++; if(below >= need){ chin = prof[j].y - need + 1 - Math.round(headW*0.03); break; } }
+    else below = 0;
+  }
+  if(!chin) chin = Math.round(headTop + headW*1.30);
+  var headH = chin - headTop;
+  if(headH < headW*0.85 || headH > headW*1.75) chin = Math.round(headTop + headW*1.30);
+  return { headTop: headTop, chin: chin, headW: headW, cx: cxN ? cxSum/cxN : w/2, headH: chin - headTop };
+}
+/* حذف جزر المقدمة المنفصلة عن الشخص (بقايا ستائر وأثاث لم تتصل بالجسم) — تُبيَّض كخلفية */
+function cleanIslands(mask, data, w, h){
+  var n = w*h, seen = new Uint8Array(n), stack = new Int32Array(n), comps = [], s;
+  for(s=0;s<n;s++){
+    if(mask[s] || seen[s]) continue;
+    var sp = 0, count = 0;
+    stack[sp++] = s; seen[s] = 1;
+    while(sp>0){
+      var i = stack[--sp]; count++;
+      var x = i % w, y = (i / w)|0;
+      if(x>0 && !mask[i-1] && !seen[i-1]){ seen[i-1]=1; stack[sp++]=i-1; }
+      if(x<w-1 && !mask[i+1] && !seen[i+1]){ seen[i+1]=1; stack[sp++]=i+1; }
+      if(y>0 && !mask[i-w] && !seen[i-w]){ seen[i-w]=1; stack[sp++]=i-w; }
+      if(y<h-1 && !mask[i+w] && !seen[i+w]){ seen[i+w]=1; stack[sp++]=i+w; }
+    }
+    comps.push({ seed: s, count: count });
+  }
+  if(comps.length <= 1) return 0;
+  comps.sort(function(a,b){ return b.count - a.count; });
+  var largest = comps[0].count, keep = new Uint8Array(n), removed = 0;
+  comps.forEach(function(c){
+    if(c.count < largest*0.25) return;
+    var sp = 0; stack[sp++] = c.seed; keep[c.seed] = 1;
+    while(sp>0){
+      var i = stack[--sp];
+      var x = i % w, y = (i / w)|0;
+      if(x>0 && !mask[i-1] && !keep[i-1]){ keep[i-1]=1; stack[sp++]=i-1; }
+      if(x<w-1 && !mask[i+1] && !keep[i+1]){ keep[i+1]=1; stack[sp++]=i+1; }
+      if(y>0 && !mask[i-w] && !keep[i-w]){ keep[i-w]=1; stack[sp++]=i-w; }
+      if(y<h-1 && !mask[i+w] && !keep[i+w]){ keep[i+w]=1; stack[sp++]=i+w; }
+    }
+  });
+  for(var i2=0;i2<n;i2++){
+    if(!mask[i2] && !keep[i2]){
+      mask[i2] = 1;
+      var o = i2*4; data[o] = 255; data[o+1] = 255; data[o+2] = 255; data[o+3] = 255;
+      removed++;
+    }
+  }
+  return removed;
+}
+/* استرجاع قلب الوجه فقط داخل بيضاوي ضيّق محسوب من الرأس المكتشف فعلياً —
+   بديل الحماية الواسعة القديمة التي كانت تُبقي الخلفية حول الرأس كما هي */
+function restoreFaceCore(imgData, mask, w, h, geo){
+  var cx = geo.cx, cy = geo.headTop + geo.headH*0.50;
+  var rx = geo.headW*0.46, ry = geo.headH*0.54;
+  var x0 = Math.max(0, Math.floor(cx-rx)), x1 = Math.min(w-1, Math.ceil(cx+rx));
+  var y0 = Math.max(0, Math.floor(cy-ry)), y1 = Math.min(h-1, Math.ceil(cy+ry));
+  if(x1 <= x0 || y1 <= y0) return 0;
+  var src = ps.orig.getContext("2d").getImageData(x0, y0, x1-x0+1, y1-y0+1).data;
+  var sw = x1-x0+1, restored = 0;
+  for(var y=y0;y<=y1;y++) for(var x=x0;x<=x1;x++){
+    var dx = (x-cx)/rx, dy = (y-cy)/ry;
+    if(dx*dx + dy*dy > 1) continue;
+    var i = y*w + x;
+    if(mask[i]){
+      mask[i] = 0;
+      var so = ((y-y0)*sw + (x-x0))*4, oo = i*4;
+      imgData.data[oo] = src[so]; imgData.data[oo+1] = src[so+1]; imgData.data[oo+2] = src[so+2]; imgData.data[oo+3] = 255;
+      restored++;
+    }
+  }
+  return restored;
+}
+/* تأطير صورة معاملة قياسي من الرأس المكتشف: أعلى الرأس عند 9% من الإطار والذقن عند ~70%،
+   وعرض الرأس ≤ ~52% من عرض الإطار — وإذا كان الرأس كبيراً في المصدر يُصغَّر العرض
+   حتى خارج حدود الصورة (تُملأ الفراغات بالأبيض) بدل أن يملأ الرأس الإطار.
+   موضع القاط يُحسب من موضع الذقن الفعلي داخل الإطار فيأتي تحته دائماً */
+function frameFromHead(geo, w, h){
+  var ratio = specRatio();
+  // هامش أمان تحت الذقن المقدَّر: تقدير الذقن من التضيّق قد يأتي أعلى من الذقن الحقيقي قليلاً،
+  // فنتعامل مع ذقن أخفض بهامش 18% من عرض الرأس حتى لا يقترب القاط من الذقن الحقيقي أبداً
+  var chinU = Math.min(geo.chin + geo.headW * 0.18, geo.headTop + geo.headW * 1.55);
+  var visH = (chinU - geo.headTop) / 0.61;
+  visH = Math.max(visH, (geo.headW / 0.52) / ratio);
+  visH = Math.min(visH, h * 1.6);
+  var visTop = geo.headTop - visH * 0.09;
+  ps.view.hFrac = visH / h;
+  ps.view.cy = (visTop + visH/2) / h;
+  ps.view.cx = Math.max(0.05, Math.min(0.95, geo.cx / w));
+  var chinFrac = (chinU - visTop) / visH;
+  ps.suitTop = Math.max(0.60, Math.min(0.85, chinFrac + 0.02));
   return true;
 }
 function removeBgNow(auto){
@@ -2796,25 +2965,31 @@ function removeBgNow(auto){
   pushUndo();
   $("psStatus").textContent = "✦ جارٍ إزالة الخلفية إلى أبيض نقي #FFFFFF…";
   setTimeout(function(){
+    var W = ps.work.width, H = ps.work.height;
     var ctx = ps.work.getContext("2d", { willReadFrequently:true });
-    var imgData = ctx.getImageData(0, 0, ps.work.width, ps.work.height);
+    var imgData = ctx.getImageData(0, 0, W, H);
     var tol = parseInt($("psTol").value, 10) || 32;
-    // منطقة حماية واسعة تشمل الرأس كاملاً بالأذنين والذقن — البيضاوي دليل بصري فقط ولا يقصّ الرأس أبداً
-    var protect = { cx: ps.work.width * 0.5, cy: ps.work.height * 0.47, rx: ps.work.width * 0.26, ry: ps.work.height * 0.36 };
-    var res = bgRemovePure(imgData.data, ps.work.width, ps.work.height, tol, protect);
+    // حماية صغيرة لقلب الوجه فقط أثناء الفيض — الحماية الواسعة القديمة كانت تُبقي كل خلفية داخلها حول الرأس
+    var protect = { cx: W * 0.5, cy: H * 0.40, rx: W * 0.12, ry: H * 0.16 };
+    var res = bgRemovePure(imgData.data, W, H, tol, protect);
     imgData.data.set(res.data);
+    // بقايا منفصلة عن الشخص (ستائر/أثاث) تُحذف، ثم يُكتشف الرأس والذقن من كتلة الجسم
+    var removedIslands = cleanIslands(res.mask, imgData.data, W, H);
+    var geo = personProfile(res.mask, W, H);
+    var restored = geo ? restoreFaceCore(imgData, res.mask, W, H, geo) : 0;
     ctx.putImageData(imgData, 0, 0);
     if(auto){
-      var framed = autoFrameFromMask(res.mask, ps.work.width, ps.work.height);
-      if(!framed && ps.suitTop < 0.80) ps.suitTop = 0.80; // حتى عند تعذّر التأطير: القاط منخفض تحت الوجه
-      syncSuitUI();
-      if(framed){
-        var zv = Math.max(45, Math.min(220, Math.round(0.92 / ps.view.hFrac * 100)));
-        $("psZoom").value = zv; $("psZoomVal").textContent = zv + "%";
+      var framed = geo ? frameFromHead(geo, W, H) : false;
+      if(!framed){
+        ps.view.hFrac = 1.0; ps.view.cy = 0.45;
+        if(ps.suitTop < 0.80) ps.suitTop = 0.80; // حتى عند تعذّر الكشف: إطار كامل وقاط منخفض تحت الوجه
       }
+      syncSuitUI();
+      var zv = Math.max(45, Math.min(220, Math.round(0.92 / ps.view.hFrac * 100)));
+      $("psZoom").value = zv; $("psZoomVal").textContent = zv + "%";
     }
-    var pct = Math.round(res.bgCount / (ps.work.width * ps.work.height) * 100);
-    $("psStatus").textContent = "✓ صارت الخلفية بيضاء نقية #FFFFFF (أُزيل " + pct + "% من الصورة) — منطقة الوجه محميّة ولم تُمسّ؛ صحّح أي بقايا حول الشعر بالفرشاة إذا لزم";
+    var pct = Math.round((res.bgCount + removedIslands - restored) / (W * H) * 100);
+    $("psStatus").textContent = "✓ صارت كل الخلفية حول الشخص بيضاء نقية #FFFFFF (أُزيل " + pct + "% من الصورة) — صحّح أي بقايا صغيرة حول الشعر بالفرشاة إذا لزم";
     if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
     updatePsView();
   }, 40);
