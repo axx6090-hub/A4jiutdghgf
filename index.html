@@ -3,15 +3,24 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light" />
+<meta name="color-scheme" content="light dark" />
+<script>try{if(localStorage.getItem("iqstudio_consent")==="1"&&localStorage.getItem("iqstudio_theme")==="dark"){document.documentElement.classList.add("dark");}}catch(e){}</script>
 <link rel="icon" href="data:," />
 <title>استوديو المستمسكات العراقية A4</title>
 <style>
   :root{
-    --red:#c0272d; --red-dark:#9c1c22; --red-soft:#fdeeee;
+    --red:#c0272d; --red-dark:#9c1c22; --red-soft:#fdeeee; --red-line:#f0c9cb;
     --ink:#1d1d22; --muted:#6d6d76; --line:#e3e1e4; --bg:#f4f2f3;
     --card:#ffffff; --radius:14px;
     --shadow:0 10px 30px rgba(30,10,10,.14);
+    color-scheme:light;
+  }
+  html.dark{
+    --red:#e05257; --red-dark:#c2373d; --red-soft:#3a2123; --red-line:#5c2b2e;
+    --ink:#f2eff2; --muted:#aaa5ae; --line:#3b373d; --bg:#161417;
+    --card:#242126;
+    --shadow:0 10px 30px rgba(0,0,0,.55);
+    color-scheme:dark;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
@@ -37,15 +46,15 @@
   .app-title small{display:block; font-size:11.5px; font-weight:600; color:var(--muted);}
   .spacer{flex:1;}
   .btn{
-    border:1px solid var(--line); background:#fff; color:var(--ink);
+    border:1px solid var(--line); background:var(--card); color:var(--ink);
     border-radius:10px; padding:8px 13px; font-weight:700;
     display:inline-flex; align-items:center; gap:6px; justify-content:center;
   }
   .btn:active{transform:scale(.98);}
   .btn.primary{background:var(--red); border-color:var(--red); color:#fff;}
   .btn.primary:hover{background:var(--red-dark);}
-  .btn.ghost-red{color:var(--red); border-color:#f0c9cb; background:var(--red-soft);}
-  .btn.small{min-height:38px; padding:5px 10px; font-size:13.5px; border-radius:9px;}
+  .btn.ghost-red{color:var(--red); border-color:var(--red-line); background:var(--red-soft);}
+  .btn.small{min-height:44px; padding:5px 10px; font-size:13.5px; border-radius:9px;}
   .btn:disabled{opacity:.45; cursor:not-allowed;}
   .toolbar2{
     display:flex; align-items:center; gap:8px; flex-wrap:wrap;
@@ -53,8 +62,9 @@
   }
   .toolbar2 label{font-size:13px; font-weight:700; color:var(--muted); display:inline-flex; align-items:center; gap:6px;}
   select{
-    border:1px solid var(--line); border-radius:9px; padding:6px 10px; background:#fff; font-weight:700;
+    border:1px solid var(--line); border-radius:9px; padding:6px 10px; background:var(--card); color:var(--ink); font-weight:700;
   }
+  input[type="number"], input[type="text"]{background:var(--card); color:var(--ink);}
   .chk{
     width:27px; height:27px; min-height:27px; accent-color:var(--red);
     cursor:pointer; flex:none; margin:0;
@@ -87,7 +97,7 @@
   .recover-bar.show{display:flex;}
   .page-shadow{box-shadow:var(--shadow); background:#fff; line-height:0;}
   #page{
-    position:relative; background:#fff; overflow:hidden; touch-action:none;
+    position:relative; background:#fff; overflow:hidden; touch-action:pan-y;
     user-select:none; -webkit-user-select:none;
   }
   #page.grid-on{
@@ -96,7 +106,7 @@
       linear-gradient(to top, rgba(192,39,45,.07) 1px, transparent 1px);
   }
   .item{
-    position:absolute; cursor:grab; line-height:normal;
+    position:absolute; cursor:grab; line-height:normal; touch-action:none;
     outline:1px dashed rgba(120,120,130,.45); outline-offset:-1px;
     background:#fff;
   }
@@ -146,6 +156,7 @@
   .field label{display:block; font-size:12.5px; font-weight:700; color:var(--muted); margin-bottom:4px;}
   .field input[type="number"]{
     width:100%; border:1px solid var(--line); border-radius:9px; padding:7px 10px; font-weight:700;
+    background:var(--card); color:var(--ink);
   }
   .field input[type="range"]{width:100%; accent-color:var(--red);}
   .insp-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
@@ -161,18 +172,18 @@
   }
   .overlay.open{display:flex;}
   .sheet{
-    background:#fff; width:100%; max-width:640px; max-height:88vh; overflow:auto;
+    background:var(--card); width:100%; max-width:640px; max-height:88vh; overflow:auto; overscroll-behavior:contain;
     border-radius:20px 20px 0 0; padding:10px 16px 26px;
     animation:up .22s ease;
   }
   @keyframes up{from{transform:translateY(26px); opacity:.4;} to{transform:none; opacity:1;}}
-  .sheet .grip{width:46px; height:5px; border-radius:99px; background:#ddd; margin:4px auto 10px;}
+  .sheet .grip{width:46px; height:5px; border-radius:99px; background:var(--line); margin:4px auto 10px;}
   .sheet-head{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;}
   .sheet-head h2{margin:0; font-size:19px; font-weight:800;}
   .sheet-head p{margin:2px 0 0; color:var(--muted); font-size:13px;}
   .x-btn{
     width:44px; height:44px; border-radius:50%; border:1px solid var(--line);
-    background:#fff; font-size:19px; font-weight:800; color:var(--muted); flex:none;
+    background:var(--card); font-size:19px; font-weight:800; color:var(--muted); flex:none;
   }
   .group-head{
     display:flex; justify-content:space-between; align-items:center;
@@ -184,7 +195,7 @@
   }
   .tpl-row{
     display:flex; align-items:center; gap:12px; width:100%; text-align:start;
-    background:#fff; border:none; border-bottom:1px solid #f1eff0; padding:11px 2px;
+    background:transparent; border:none; border-bottom:1px solid var(--line); padding:11px 2px;
   }
   .tpl-ico{
     width:50px; height:50px; border-radius:13px; background:var(--red-soft);
@@ -237,10 +248,10 @@
   }
   .ed-frame svg{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
   .handle{
-    position:absolute; width:40px; height:40px; margin:-20px 0 0 -20px;
+    position:absolute; width:46px; height:46px; margin:-23px 0 0 -23px;
     border-radius:50%; background:var(--red); color:#fff; border:2.5px solid #fff;
     font-weight:800; font-size:15px; display:flex; align-items:center; justify-content:center;
-    cursor:grab; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.5); padding:0; min-height:40px;
+    cursor:grab; z-index:5; box-shadow:0 2px 8px rgba(0,0,0,.5); padding:0; min-height:46px;
     touch-action:none;
   }
   .ed-controls{
@@ -254,7 +265,7 @@
   .queue-note{font-size:13px; color:#ffb3b6; font-weight:700;}
 
   /* ---------- Help / toast ---------- */
-  .help-body{font-size:14.5px; line-height:2; color:#333;}
+  .help-body{font-size:14.5px; line-height:2; color:var(--ink);}
   .help-body h3{margin:16px 0 4px; font-size:16px;}
   .help-body a{color:var(--red); font-weight:800;}
   .toast{
@@ -265,7 +276,7 @@
   }
   .toast.show{opacity:1; transform:translateX(-50%);}
   .menu-pop{
-    position:absolute; top:calc(100% + 6px); inset-inline-start:0; background:#fff;
+    position:absolute; top:calc(100% + 6px); inset-inline-start:0; background:var(--card); color:var(--ink);
     border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow);
     width:min(250px, calc(100vw - 24px)); padding:6px; display:none; z-index:50;
   }
@@ -279,8 +290,41 @@
 
   @media (max-width:560px){
     .app-title{font-size:16.5px;}
+    .app-title small{display:none;}
     .btn{padding:8px 10px; font-size:14px;}
+    .topbar{padding:8px 8px 6px;}
+    .auto-badge{font-size:11px; padding:2px 9px;}
+    .toolbar2{gap:6px; margin-top:6px; padding-top:6px;}
+    .stage-wrap{padding:10px 6px 4px;}
   }
+
+  /* ---------- الوضع الليلي: أسطح داكنة، والورقة تبقى بيضاء ---------- */
+  html.dark .ruler{background:#252227;}
+  html.dark .ruler-corner{background:#201d21;}
+  html.dark .privacy-line{background:#1d2b1c; border-color:#35522f; color:#aad3a1;}
+  html.dark .recover-bar{background:#2e2a12; border-color:#6d6024; color:#eed9a0;}
+  html.dark .custom-form{background:#2b1f21; border-color:#4c2e31;}
+  html.dark .open-note{background:#2e2a12; border-color:#6d6024; color:#eed9a0;}
+  .open-note{
+    margin:10px auto 0; max-width:860px; width:calc(100% - 24px);
+    background:#fff8e6; border:1px solid #ecd9a0; color:#6b5510; border-radius:12px;
+    padding:9px 14px; font-size:13.5px; font-weight:700; line-height:1.9; text-align:center;
+  }
+
+  /* ---------- إشعار الموافقة على الحفظ المحلي ---------- */
+  .consent-overlay{
+    position:fixed; inset:0; background:rgba(20,8,10,.62); z-index:300;
+    display:none; align-items:center; justify-content:center; padding:16px;
+  }
+  .consent-overlay.open{display:flex;}
+  .consent-card{
+    background:var(--card); color:var(--ink); border-radius:16px; width:100%;
+    max-width:520px; max-height:88vh; overflow:auto; padding:20px;
+    box-shadow:var(--shadow); overscroll-behavior:contain;
+  }
+  .consent-card h2{margin:0 0 8px; font-size:18px; font-weight:800;}
+  .consent-card p{font-size:14px; line-height:2; margin:0 0 10px;}
+  .consent-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
 
   /* ---------- Print: exact size ---------- */
   #printSheet{display:none;}
@@ -306,6 +350,7 @@
     <button class="btn primary" id="btnAddImage">🖼 إضافة صورة</button>
     <button class="btn" id="btnAddPair">⧉ إضافة وجهين</button>
     <button class="btn primary" id="btnPhotoStudio">👤 صورة معاملة</button>
+    <button class="btn" id="btnTheme" aria-pressed="false">🌙 الوضع الليلي</button>
   </div>
   <div class="toolbar2">
     <label>حجم الورقة
@@ -331,7 +376,6 @@
       <span class="menu-pop" id="exportMenu">
         <button data-exp="pdf">📄 تصدير PDF بالمقاس الحقيقي</button>
         <button data-exp="png">🖼 تصدير صورة PNG ‏(600dpi — أعلى دقة)</button>
-        <button data-exp="print">🖨 طباعة بمقاس 100%</button>
         <button data-exp="html">📦 تنزيل نسخة البرنامج (ملف واحد)</button>
       </span>
     </span>
@@ -341,8 +385,12 @@
 
 <p class="privacy-line">🔒 خصوصيتك أولاً: هذا برنامجك الخاص على جهازك — صور مستمسكاتك لا تُرفع لأي خادم أبداً، والتحديد التلقائي للزوايا يعمل محلياً داخل متصفحك، والبرنامج يعمل كاملاً بدون إنترنت وبدون أي تفعيل أو اشتراك.</p>
 
+<p class="open-note">💡 إذا فتحت البرنامج من عارض ملفات (معاينة) والأزرار ما تستجيب، افتحه من بطاقته داخل Muse أو افتح الملف المنزّل بمتصفح Chrome — بعض عارضات الملفات تمنع تشغيل البرنامج.</p>
+
+<p class="open-note" id="noSaveNote" style="display:none;">وضع «بدون حفظ» مفعّل لهذه الجلسة: البرنامج يعمل كاملاً، لكن لا يُحفظ أي شيء على الجهاز، ويضيع العمل عند إغلاق الصفحة. عند فتح البرنامج من جديد سيظهر إشعار الخصوصية لتختار من جديد.</p>
+
 <div class="recover-bar" id="recoverBar">
-  <span>💾 يوجد عمل محفوظ تلقائياً على هذا الجهاز من جلسة سابقة.</span>
+  <span>💾 يوجد عمل حُفظ تلقائياً على هذا الجهاز من جلسة سابقة (حُفظ بعد موافقتك على الحفظ).</span>
   <button class="btn small primary" id="btnRecover">استعادة العمل المحفوظ</button>
   <button class="btn small" id="btnDiscardSave">حذف الحفظ التلقائي</button>
 </div>
@@ -422,11 +470,21 @@
       <h3>٤) الارتباط بـ Muse</h3>
       <p>هذا البرنامج ملف مستقل يعمل وحده، ولا يستطيع الاتصال مباشرة بمحادثة Muse أو إرسال الصور إليها — لهذا السبب صُمم التحديد التلقائي ليعمل محلياً على جهازك. إذا أردت تعديل البرنامج أو إضافة ميزة جديدة، اطلب ذلك من Muse داخل المحادثة وسيطوّر لك نسخة جديدة. <a href="https://muse.ai" target="_blank" rel="noopener">فتح Muse لطلب تعديل</a></p>
       <h3>٥) الطباعة بالمقاس الحقيقي</h3>
-      <p>صدّر PDF أو اطبع مباشرة، وتأكد من إعدادات الطابعة: المقياس 100% (الحجم الفعلي) وبدون «ملاءمة للصفحة»، حتى تخرج المستمسكات بمقاساتها الرسمية بالمليمتر. ملف HTML مستقل لا يستطيع التحكم بالطابعة مباشرة عبر USB أو الشبكة — الطريق المضمون للمقاس الدقيق هو ملف PDF المُصدَّر أو طباعة المتصفح بمقياس 100%.</p>
+      <p>صدّر PDF واطبعه، أو في الملف المنزّل على جهازك استخدم أمر طباعة المتصفح نفسه وستُجهَّز ورقة الطباعة تلقائياً بالمقاس الحقيقي. وتأكد من إعدادات الطابعة: المقياس 100% (الحجم الفعلي) وبدون «ملاءمة للصفحة»، حتى تخرج المستمسكات بمقاساتها الرسمية بالمليمتر. ملف HTML مستقل لا يستطيع التحكم بالطابعة مباشرة عبر USB أو الشبكة — الطريق المضمون للمقاس الدقيق هو ملف PDF المُصدَّر أو طباعة المتصفح بمقياس 100%.</p>
       <h3>٦) صور المعاملات (خلفية بيضاء وقاط)</h3>
       <p>من زر «صورة معاملة»: تُزال الخلفية محلياً وتُستبدل بأبيض نقي ‎#FFFFFF‎ تماماً، ويمكنك تصحيح الحواف بفرشاة المسح (للأبيض) وفرشاة الاسترجاع، وضبط حساسية الإزالة بالمنزلق. الإزالة المحلية تعطي أفضل نتيجة عندما تكون الخلفية الأصلية موحّدة اللون والإضاءة — وهي ليست بجودة خدمات الذكاء السحابية، لكنها تعمل بالكامل على جهازك بدون رفع أي صورة. بعدها ألبس القاط الجاهز (أسود + قميص أبيض + رباط أحمر هو الافتراضي) وعدّل مقاسه وموضعه، ثم صدّر المقاسين: «6 صور — 35×45 مم» و«8 صور — 28×34 مم» بصيغة PNG بدقة 600dpi أو ضع النسخ على ورقة A4 للطباعة.</p>
       <h3>٧) الحفظ التلقائي</h3>
-      <p>عملك يُحفظ تلقائياً على هذا الجهاز أثناء الشغل (قاعدة بيانات المتصفح المحلية)، فإذا أُغلقت الصفحة بالخطأ ستجد شريطاً لاستعادة عملك عند فتحها من جديد. زر «حذف الحفظ التلقائي» يمسح هذه النسخة نهائياً من الجهاز.</p>
+      <p>بعد موافقتك على الحفظ في إشعار الخصوصية، يُحفظ عملك تلقائياً على هذا الجهاز أثناء الشغل (قاعدة بيانات المتصفح المحلية)، فإذا أُغلقت الصفحة بالخطأ ستجد شريطاً لاستعادة عملك عند فتحها من جديد. أما في وضع «بدون حفظ» فلا يوجد أي حفظ تلقائي ولا استعادة — يضيع العمل عند إغلاق الصفحة. زر «حذف الحفظ التلقائي» يمسح هذه النسخة نهائياً من الجهاز.</p>
+      <h3>٨) إذا الأزرار ما تستجيب (معاينة الملفات)</h3>
+      <p>إذا فتحت الملف المنزّل من داخل <b>عارض ملفات / معاينة</b>، فبعض العارضات تمنع تشغيل البرنامج فتبدو الأزرار وكأنها لا تعمل أبداً. الحل: افتح البرنامج من بطاقته داخل تطبيق Muse، أو افتح الملف المنزّل بمتصفح <b>Chrome</b> — عندها تشتغل كل الأزرار واللمس والسحب بشكل طبيعي.</p>
+      <h3>٩) الوضع الليلي</h3>
+      <p>زر «🌙 الوضع الليلي» في الأعلى يبدّل مظهر البرنامج إلى الداكن لراحة العين، واختيارك يُحفظ على جهازك ليبقى مفعّلاً عند فتح البرنامج من جديد. ورقة A4 نفسها تبقى بيضاء دائماً حتى تبقى الطباعة بالمقاس والألوان الحقيقية.</p>
+      <h3>١٠) الحفظ والخصوصية — إدارة بياناتك</h3>
+      <p>لا يُحفظ أي شيء على جهازك قبل موافقتك في إشعار الخصوصية عند أول فتح. بعد الموافقة تُحفظ الإعدادات والحفظ التلقائي <b>داخل متصفحك على جهازك فقط</b> (التخزين المحلي وقاعدة بيانات المتصفح) ولا تُرسل إلى أي خادم — وGitHub إن استُخدم يستضيف ملف البرنامج فقط. إذا اخترت «بدون حفظ» يعمل البرنامج كاملاً في ذاكرة الجلسة فقط. من هنا يمكنك إعادة ضبط الموافقة أو حذف كل البيانات المحفوظة نهائياً:</p>
+      <p style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn small" id="btnResetConsent">إعادة إظهار إشعار الموافقة</button>
+        <button class="btn small ghost-red" id="btnWipeData">🗑 حذف كل البيانات المحفوظة من المتصفح</button>
+      </p>
     </div>
   </div>
 </div>
@@ -584,6 +642,20 @@
 
 <div id="printSheet"></div>
 <div class="toast" id="toast"></div>
+
+<!-- إشعار الموافقة على الحفظ المحلي — يظهر عند أول فتح -->
+<div class="consent-overlay" id="consentOverlay">
+  <div class="consent-card">
+    <h2>🔒 خصوصيتك وحفظ البيانات على جهازك</h2>
+    <p>صور مستمسكاتك وصورك الشخصية <b>لا تُرفع إلى أي خادم أبداً</b> — لا إلى GitHub ولا إلى أي جهة أخرى — وكل المعالجة تتم داخل متصفحك على جهازك. موقع GitHub (إن استُخدم لنشر البرنامج) يستضيف <b>ملف البرنامج نفسه فقط</b>، ولا تصله صورك أو بياناتك إطلاقاً.</p>
+    <p>لحفظ إعداداتك وعملك <b>على هذا الجهاز فقط</b> (اختيار الوضع الليلي، قوالبك المخصصة، إعدادات القاط، والحفظ التلقائي لمشروعك) نحتاج موافقتك أولاً. تُحفظ هذه البيانات داخل متصفحك على جهازك (التخزين المحلي وقاعدة بيانات المتصفح) ولا تغادره أبداً، ويمكنك حذفها كلها في أي وقت من «مساعدة ← الحفظ والخصوصية».</p>
+    <p>إذا اخترت <b>«بدون حفظ»</b> يعمل البرنامج كاملاً لهذه الجلسة، لكن لا يُحفظ أي شيء على الجهاز، ويضيع العمل عند إغلاق الصفحة.</p>
+    <div class="consent-actions">
+      <button class="btn primary" id="btnConsentYes">موافق — فعّل الحفظ على جهازي</button>
+      <button class="btn" id="btnConsentNo">بدون حفظ</button>
+    </div>
+  </div>
+</div>
 <input type="file" id="fileInput" accept="image/*" multiple hidden>
 <input type="file" id="fileSingle" accept="image/*" hidden>
 <input type="file" id="projInput" accept=".json,application/json" hidden>
@@ -620,9 +692,12 @@ var BUILTIN = [
     {id:"photo46", name:"صورة شخصية 4×6", w:40, h:60, note:"للمعاملات الرسمية", icon:"👤"}
   ]}
 ];
+/* ---------- موافقة الحفظ المحلي: لا يُحفظ أي شيء قبل ضغط «موافق» ---------- */
+var consentGranted = false;
+try{ consentGranted = localStorage.getItem("iqstudio_consent") === "1"; }catch(e){ consentGranted = false; }
 var customTemplates = [];
-try{ customTemplates = JSON.parse(localStorage.getItem("iqstudio_custom_tpl")||"[]"); }catch(e){ customTemplates = []; }
-function saveCustom(){ try{ localStorage.setItem("iqstudio_custom_tpl", JSON.stringify(customTemplates)); }catch(e){} }
+if(consentGranted){ try{ customTemplates = JSON.parse(localStorage.getItem("iqstudio_custom_tpl")||"[]"); }catch(e){ customTemplates = []; } }
+function saveCustom(){ if(!consentGranted) return; try{ localStorage.setItem("iqstudio_custom_tpl", JSON.stringify(customTemplates)); }catch(e){} }
 function allTemplates(){
   var out = [];
   BUILTIN.forEach(function(g){ g.items.forEach(function(t){ out.push(t); }); });
@@ -645,10 +720,11 @@ var pageEl = $("page");
 function pxPerMm(){ return pageEl.clientWidth / pageSize().w; }
 
 function layoutPage(){
-  var wrap = pageEl.parentElement.parentElement;
-  var avail = Math.min(wrap.clientWidth - 20, 860);
+  var stage = document.querySelector(".stage-wrap");
+  var availW = stage ? stage.clientWidth : document.documentElement.clientWidth;
+  var avail = Math.min(availW - 40, 860);
   var ps = pageSize();
-  var wpx = Math.max(280, avail);
+  var wpx = Math.max(260, avail);
   pageEl.style.width = wpx + "px";
   pageEl.style.height = (wpx * ps.h / ps.w) + "px";
   pageEl.style.backgroundSize = (10*pxPerMm())+"px "+(10*pxPerMm())+"px";
@@ -768,19 +844,25 @@ var snapGuide = {x:null, y:null};
 var drag = null;
 pageEl.addEventListener("pointerdown", function(e){
   var el = e.target.closest(".item");
-  if(!el){ select(null); return; }
+  if(!el){ select(null); drag = null; return; }
   var it = null; items.forEach(function(o){ if(o.id===el.dataset.id) it = o; });
   if(!it) return;
   select(it.id);
-  drag = { id: it.id, sx: e.clientX, sy: e.clientY, ox: it.x, oy: it.y, moved:false };
-  pageEl.setPointerCapture(e.pointerId);
+  // لا نأخذ أسر المؤشر فوراً: اللمسة القصيرة نقرة، والسحب يبدأ بعد تجاوز عتبة صغيرة
+  drag = { id: it.id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: it.x, oy: it.y, active:false };
 });
 pageEl.addEventListener("pointermove", function(e){
   if(!drag) return;
   var it = selected(); if(!it || it.id!==drag.id) return;
   var s = pxPerMm();
-  var dx = (e.clientX - drag.sx)/s, dy = (e.clientY - drag.sy)/s;
-  if(Math.abs(dx)+Math.abs(dy) > 0.4) drag.moved = true;
+  var dxPx = e.clientX - drag.sx, dyPx = e.clientY - drag.sy;
+  if(!drag.active){
+    if(Math.abs(dxPx) + Math.abs(dyPx) < 7) return;
+    drag.active = true;
+    try{ pageEl.setPointerCapture(drag.pid); }catch(err){}
+    pageEl.style.touchAction = "none";
+  }
+  var dx = dxPx/s, dy = dyPx/s;
   it.x = drag.ox + dx; it.y = drag.oy + dy;
   // مغناطيس المحاذاة: هامش الصفحة، مركزها، وحواف العناصر الأخرى
   var TH = 1.6, ps = pageSize();
@@ -804,14 +886,18 @@ pageEl.addEventListener("pointermove", function(e){
   clampItem(it);
   renderItems();
 });
-pageEl.addEventListener("pointerup", function(e){
+function endPageDrag(wasCancel){
   snapGuide.x = null; snapGuide.y = null;
-  if(drag && !drag.moved){
+  if(drag && !drag.active && !wasCancel){
     var it = selected();
-    if(it && it.type === "placeholder"){ pendingFillId = it.id; $("fileSingle").click(); }
+    if(it && it.id === drag.id && it.type === "placeholder"){ pendingFillId = it.id; $("fileSingle").click(); }
   }
   drag = null;
-});
+  pageEl.style.touchAction = "";
+  renderItems();
+}
+pageEl.addEventListener("pointerup", function(){ endPageDrag(false); });
+pageEl.addEventListener("pointercancel", function(){ endPageDrag(true); });
 
 /* ---------- لوحة التعديل ---------- */
 function updateInspector(){
@@ -929,6 +1015,59 @@ document.querySelectorAll(".overlay").forEach(function(ov){
 });
 $("btnTemplates").addEventListener("click", function(){ renderTemplates(); openOverlay("tplOverlay"); });
 $("btnHelp").addEventListener("click", function(){ openOverlay("helpOverlay"); });
+
+/* ---------- الوضع الليلي (اختياري، يُحفظ على الجهاز) ---------- */
+function syncThemeBtn(){
+  var d = document.documentElement.classList.contains("dark");
+  var b = $("btnTheme"); if(!b) return;
+  b.textContent = d ? "☀️ الوضع النهاري" : "🌙 الوضع الليلي";
+  b.setAttribute("aria-pressed", d ? "true" : "false");
+}
+$("btnTheme").addEventListener("click", function(){
+  var d = document.documentElement.classList.toggle("dark");
+  if(consentGranted){ try{ localStorage.setItem("iqstudio_theme", d ? "dark" : "light"); }catch(e){} }
+  syncThemeBtn();
+  toast(d ? "تم تفعيل الوضع الليلي — الورقة تبقى بيضاء للطباعة" : "تم إيقاف الوضع الليلي");
+});
+syncThemeBtn();
+
+/* ---------- إشعار الموافقة: التفعيل / الرفض / الحذف الكامل ---------- */
+function showConsent(){ $("consentOverlay").classList.add("open"); }
+function hideConsent(){ $("consentOverlay").classList.remove("open"); }
+$("btnConsentYes").addEventListener("click", function(){
+  consentGranted = true;
+  try{ localStorage.setItem("iqstudio_consent", "1"); }catch(e){}
+  try{ localStorage.setItem("iqstudio_theme", document.documentElement.classList.contains("dark") ? "dark" : "light"); }catch(e){}
+  saveCustom();
+  if(window.saveSuitPrefs) saveSuitPrefs();
+  if(window.__scheduleAutosave) window.__scheduleAutosave();
+  $("noSaveNote").style.display = "none";
+  hideConsent();
+  toast("تم تفعيل الحفظ على جهازك فقط — مستمسكاتك لا تُرفع لأي مكان أبداً");
+});
+$("btnConsentNo").addEventListener("click", function(){
+  consentGranted = false;
+  hideConsent();
+  $("noSaveNote").style.display = "block";
+  toast("وضع «بدون حفظ»: البرنامج يعمل كاملاً لهذه الجلسة دون حفظ أي شيء على الجهاز");
+});
+$("btnResetConsent").addEventListener("click", function(){
+  try{ localStorage.removeItem("iqstudio_consent"); }catch(e){}
+  consentGranted = false;
+  closeOverlay("helpOverlay");
+  showConsent();
+  toast("أُعيد ضبط الموافقة — اختر من جديد: موافق أو بدون حفظ");
+});
+$("btnWipeData").addEventListener("click", function(){
+  try{ ["iqstudio_consent","iqstudio_theme","iqstudio_custom_tpl","iqstudio_suit"].forEach(function(k){ localStorage.removeItem(k); }); }catch(e){}
+  try{ indexedDB.deleteDatabase("iqstudio-db"); }catch(e){}
+  consentGranted = false;
+  $("recoverBar").classList.remove("show");
+  closeOverlay("helpOverlay");
+  showConsent();
+  toast("تم حذف كل البيانات المحفوظة من هذا المتصفح نهائياً");
+});
+if(!consentGranted) showConsent();
 $("btnAddTpl").addEventListener("click", function(){ $("customForm").classList.toggle("show"); });
 $("cfSave").addEventListener("click", function(){
   var name = $("cfName").value.trim();
@@ -1364,6 +1503,7 @@ document.querySelectorAll(".handle").forEach(function(hEl){
     positionHandles();
   });
   hEl.addEventListener("pointerup", function(){ edDrag = null; });
+  hEl.addEventListener("pointercancel", function(){ edDrag = null; });
 });
 
 function autoDetectIntoEditor(silent){
@@ -1593,7 +1733,7 @@ async function exportPNG(){
   if(!cv){ toast("تعذّر تجهيز صورة PNG على هذا الجهاز"); return; }
   cv.toBlob(function(b){ if(b){ downloadBlob(b, "mustamsakat-" + pageKey + "-" + dpiUsed + "dpi.png"); toast("تم تنزيل PNG بدقة " + dpiUsed + "dpi — " + cv.width + "×" + cv.height + " بكسل"); } }, "image/png");
 }
-function doPrint(){
+function buildPrintSheet(){
   var ps = pageSize();
   var sheet = $("printSheet");
   sheet.style.width = ps.w + "mm"; sheet.style.height = ps.h + "mm";
@@ -1617,9 +1757,9 @@ function doPrint(){
   var st = document.getElementById("printPageStyle");
   if(!st){ st = document.createElement("style"); st.id = "printPageStyle"; document.head.appendChild(st); }
   st.textContent = "@page { size: " + ps.w + "mm " + ps.h + "mm; margin: 0; }";
-  toast("في نافذة الطباعة اختر المقياس 100% (الحجم الفعلي)");
-  setTimeout(function(){ try{ window.print(); }catch(e){ toast("الطباعة غير متاحة هنا — صدّر PDF واطبعه"); } }, 350);
 }
+/* تُبنى ورقة الطباعة تلقائياً عند استخدام أمر طباعة المتصفح نفسه (في الملف المنزّل) */
+window.addEventListener("beforeprint", buildPrintSheet);
 $("btnExport").addEventListener("click", function(e){
   e.stopPropagation();
   $("exportMenu").classList.toggle("open");
@@ -1633,7 +1773,6 @@ $("exportMenu").addEventListener("click", async function(e){
   var kind = b.dataset.exp;
   if(kind === "pdf") exportPDF();
   else if(kind === "png") exportPNG();
-  else if(kind === "print") doPrint();
   else if(kind === "html"){
     var html = "<!doctype html>\n" + document.documentElement.outerHTML;
     downloadBlob(new Blob([html], {type:"text/html"}), "iraqi-documents-studio.html");
@@ -1717,7 +1856,7 @@ function idbDel(key){
 }
 var __sawItems = false;
 window.__scheduleAutosave = function(){
-  if(__restoring) return;
+  if(__restoring || !consentGranted) return;
   clearTimeout(__autosaveTimer);
   __autosaveTimer = setTimeout(function(){
     if(!items.length){ if(__sawItems) idbDel("project").catch(function(){}); return; }
@@ -1752,6 +1891,7 @@ function discardAutosave(){
 }
 $("btnDiscardSave").addEventListener("click", discardAutosave);
 (function checkRecovery(){
+  if(!consentGranted) return;
   if(items.length) return;
   idbGet("project").then(function(raw){
     if(!raw) return;
@@ -2015,7 +2155,7 @@ var ps = {
   suit:"#17181c", shirt:"#ffffff", tie:"#a41623", tieOn:true,
   enhance:false, cut:true, undoStack:[], redoStack:[]
 };
-try{
+if(consentGranted){ try{
   var savedSuit = JSON.parse(localStorage.getItem("iqstudio_suit") || "null");
   if(savedSuit){
     if(savedSuit.suit) ps.suit = savedSuit.suit;
@@ -2025,8 +2165,9 @@ try{
     if(savedSuit.top) ps.suitTop = savedSuit.top;
     if(savedSuit.scale) ps.suitScale = savedSuit.scale;
   }
-}catch(e){}
+}catch(e){} }
 function saveSuitPrefs(){
+  if(!consentGranted) return;
   try{ localStorage.setItem("iqstudio_suit", JSON.stringify({ suit:ps.suit, shirt:ps.shirt, tie:ps.tie, tieOn:ps.tieOn, top:ps.suitTop, scale:ps.suitScale })); }catch(e){}
 }
 
@@ -2215,6 +2356,7 @@ $("psFrame").addEventListener("pointermove", function(e){
   updatePsView();
 });
 $("psFrame").addEventListener("pointerup", function(){ psDrag = null; });
+$("psFrame").addEventListener("pointercancel", function(){ psDrag = null; });
 $("psBeforeBtn").addEventListener("click", function(){
   var bf = $("psBefore");
   var show = bf.style.display !== "block";
