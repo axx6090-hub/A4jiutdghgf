@@ -1874,13 +1874,15 @@ function runAutoDetect(img){
 function scanIlluminationCorrect(sctx, cv, strength){
   // تقدير إضاءة الخلفية بنسخة مصغّرة مموّهة، ثم تفتيح كل بكسل نحوها بلطف:
   // البكسلات الداكنة (حروف وخطوط) والمشبّعة لونياً (طوابع وألوان) محميّة ولا تُغسل،
-  // وسقف التفتيح يمنع حرق الدرجات الفاتحة — فتزول الظلال وتبقى الخطوط والألوان
+  // وسقف التفتيح يمنع حرق الدرجات الفاتحة — فتزول الظلال وتبقى الخطوط والألوان.
+  // شبكة الخلفية ثابتة العرض (48 خلية) مهما كانت دقة اللوحة، وتمويهها متناسب معها:
+  // هكذا لا تعتمد قوة التصحيح على مقياس الصورة، فتطابق النتيجةُ المعاينةَ عند أي دقة
   var w = cv.width, h = cv.height;
-  var sw = Math.max(8, Math.round(w/24)), sh = Math.max(8, Math.round(h/24));
+  var sw = 48, sh = Math.max(8, Math.round(48 * h / w));
   var small = document.createElement("canvas"); small.width = sw; small.height = sh;
   var smCtx = small.getContext("2d", {willReadFrequently:true});
   smCtx.drawImage(cv, 0, 0, sw, sh);
-  try{ smCtx.filter = "blur(5px)"; smCtx.drawImage(small, 0, 0); smCtx.filter = "none"; }catch(e){}
+  try{ smCtx.filter = "blur(" + Math.max(3, Math.round(sw * 0.1)) + "px)"; smCtx.drawImage(small, 0, 0); smCtx.filter = "none"; }catch(e){}
   var bgCv = document.createElement("canvas"); bgCv.width = w; bgCv.height = h;
   var bgCtx = bgCv.getContext("2d", {willReadFrequently:true});
   bgCtx.imageSmoothingEnabled = true; bgCtx.imageSmoothingQuality = "high";
@@ -1927,11 +1929,14 @@ function scanBlackWhite(sctx, cv){
   var gImg = gCtx.createImageData(w, h), gd = gImg.data;
   for(i=0, j=0; i<d.length; i+=4, j++){ var gv0 = Math.max(0, Math.min(255, Math.round(gray[j]))); gd[i] = gv0; gd[i+1] = gv0; gd[i+2] = gv0; gd[i+3] = 255; }
   gCtx.putImageData(gImg, 0, 0);
-  var bw2 = Math.max(8, Math.round(w/20)), bh2 = Math.max(8, Math.round(h/20));
+  // شبكة خلفية ثابتة العرض (56 خلية) وتمويه متناسب معها — لا يتغيّران مع دقة اللوحة.
+  // عند الدقة الكاملة كانت الشبكة الأدقّ تتبع الخط الخفيف نفسه فيهبط العتبةُ عنده ويمسحه،
+  // أما الشبكة الثابتة فتبقى الخلفية ملساء فوق الخطوط الرفيعة فتبقى الخطوط ظاهرة كما في المعاينة
+  var bw2 = 56, bh2 = Math.max(8, Math.round(56 * h / w));
   var sm = document.createElement("canvas"); sm.width = bw2; sm.height = bh2;
   var smCtx = sm.getContext("2d", {willReadFrequently:true});
   smCtx.drawImage(gCv, 0, 0, bw2, bh2);
-  try{ smCtx.filter = "blur(4px)"; smCtx.drawImage(sm, 0, 0); smCtx.filter = "none"; }catch(e){}
+  try{ smCtx.filter = "blur(" + Math.max(3, Math.round(bw2 * 0.09)) + "px)"; smCtx.drawImage(sm, 0, 0); smCtx.filter = "none"; }catch(e){}
   var bgCv = document.createElement("canvas"); bgCv.width = w; bgCv.height = h;
   var bgCtx = bgCv.getContext("2d", {willReadFrequently:true});
   bgCtx.imageSmoothingEnabled = true; bgCtx.imageSmoothingQuality = "high";
@@ -1944,10 +1949,12 @@ function scanBlackWhite(sctx, cv){
     var local = bgD ? bgD[i] : 255;
     var thr = local * 0.87 - 6;
     if(thr < 45) thr = 45; if(thr > 235) thr = 235;
+    // حافة انتقال عريضة (±20 بدل ±12): الخط الخفيف القريب من العتبة يخرج رمادياً متصلاً
+    // بدل أن يتفتّت بقعاً سوداء وبيضاء متناثرة أو يُمحى، فيبقى مقروءاً كما ظهر في المعاينة
     var bwv;
-    if(gv < thr - 12) bwv = 0;
-    else if(gv > thr + 12) bwv = 255;
-    else bwv = Math.round((gv - (thr - 12)) / 24 * 255);
+    if(gv < thr - 20) bwv = 0;
+    else if(gv > thr + 20) bwv = 255;
+    else bwv = Math.round((gv - (thr - 20)) / 40 * 255);
     d[i] = bwv; d[i+1] = bwv; d[i+2] = bwv;
   }
   sctx.putImageData(img, 0, 0);
@@ -1985,26 +1992,62 @@ function effSharpFor(adj){
   return (adj.mode === "bw") ? 0 : (adj.mode === "sharpen" ? Math.max(adj.sharp || 0, 100) : (adj.sharp || 0));
 }
 
+/* ---------- خط معالجة واحد مشترك بين المعاينة الحية والتطبيق النهائي ----------
+   التبييض ثم وضع المسح ثم الحدّة — كلٌّ مرة واحدة فقط وبالترتيب نفسه، من دالة واحدة
+   لا يستطيع المساران أن يختلفا بعدها أو أن يُطبَّق أيٌّ منها مرتين.
+   ومقياس العمل واحد أيضاً (SCAN_WORK_MAX): أوضاع المسح حسّاسة للمقياس، فحين كانت
+   المعاينة تعالج نسخة 1150px والتطبيق يعالج الدقة الكاملة اختلفت النتيجتان —
+   خط الهيدر الخفيف كان واضحاً في المعاينة فمسحه التطبيق، والظلال اشتدّت في التطبيق.
+   الآن يبني المساران اللوحةَ المعالَجة نفسها من الدالة نفسها، فيقصّ التطبيقُ منها
+   بالضبط ما رآه المستخدم في المعاينة. */
+var SCAN_WORK_MAX = 1150;
+function applyAdjPipeline(sctx, cv, adj){
+  if(adj.w && adj.w > 0) scanWhiten(sctx, cv, adj.w);
+  applyScanMode(sctx, cv, adj);
+  var es = effSharpFor(adj);
+  if(es > 0) scanUnsharp(sctx, cv, es/100);
+}
+function needsScanPipeline(adj){
+  return !!((adj.w && adj.w > 0) || (adj.mode && adj.mode !== "original") || effSharpFor(adj) > 0);
+}
+function buildProcessedSourceCanvas(img, adj){
+  var capK = Math.min(1, SCAN_WORK_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+  var cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.round(img.naturalWidth * capK));
+  cv.height = Math.max(1, Math.round(img.naturalHeight * capK));
+  var ctx = cv.getContext("2d", {willReadFrequently:true});
+  try{ ctx.filter = "brightness(" + (adj.b/100) + ") contrast(" + (adj.c/100) + ") saturate(" + (adj.s/100) + ")"; }catch(e){}
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  try{ ctx.filter = "none"; }catch(e){}
+  applyAdjPipeline(ctx, cv, adj);
+  return cv;
+}
+
 /* ---------- تشويه المنظور (Warp) ---------- */
 function warpImage(img, cornersNorm, adj, outWmm, outHmm){
   var dpi = 300;
   var outW = Math.round(outWmm/25.4*dpi), outH = Math.round(outHmm/25.4*dpi);
   var longEdge = Math.max(outW, outH);
   if(longEdge > 3400){ var k = 3400/longEdge; outW = Math.round(outW*k); outH = Math.round(outH*k); }
-  // ١) رسم المصدر مع فلاتر الإضاءة/التباين/التشبع (بحد أقصى 4000px — أعلى دقة ممكنة)
-  var capK = Math.min(1, 4000 / Math.max(img.naturalWidth, img.naturalHeight));
-  var srcCv = document.createElement("canvas");
-  srcCv.width = Math.round(img.naturalWidth * capK); srcCv.height = Math.round(img.naturalHeight * capK);
-  var sctx = srcCv.getContext("2d", {willReadFrequently:true});
-  try{ sctx.filter = "brightness(" + (adj.b/100) + ") contrast(" + (adj.c/100) + ") saturate(" + (adj.s/100) + ")"; }catch(e){}
-  sctx.drawImage(img, 0, 0, srcCv.width, srcCv.height);
-  // ١.أ) التبييض — نفس دالة المعاينة الحية حتى تطابق النتيجةُ ما رآه المستخدم
-  if(adj.w && adj.w > 0) scanWhiten(sctx, srcCv, adj.w);
-  // ١.أ٢) وضع المسح المختار (تحسين / إزالة ظلال / أبيض وأسود) — محلي بالكامل
-  applyScanMode(sctx, srcCv, adj);
-  // ١.ب) الحدّة — وضع «توضيح حاد» يفرض قوة كاملة
-  var effSharp = effSharpFor(adj);
-  if(effSharp > 0) scanUnsharp(sctx, srcCv, effSharp/100);
+  // ١) لوحة المصدر المعالَجة:
+  // عند تفعيل أي خطوة مسح (تبييض/وضع/حدّة) تُبنى اللوحة من buildProcessedSourceCanvas —
+  // الدالة نفسها التي تبني المعاينة الحية وبالمقياس نفسه — فيقصّ التطبيقُ البكسلاتِ
+  // نفسها التي رآها المستخدم، بلا تبييض أو وضعٍ مكرّر وبلا اختلاف مقياس.
+  // أما الإضاءة/التباين/التشبع وحدها فعمليات نقطية لا تعتمد على المقياس، فتبقى
+  // على المسار كامل الدقة (4000px) حفاظاً على حدّة القصّ الأصلي.
+  var srcCv, sctx;
+  if(needsScanPipeline(adj)){
+    srcCv = buildProcessedSourceCanvas(img, adj);
+    sctx = srcCv.getContext("2d", {willReadFrequently:true});
+  } else {
+    var capK = Math.min(1, 4000 / Math.max(img.naturalWidth, img.naturalHeight));
+    srcCv = document.createElement("canvas");
+    srcCv.width = Math.round(img.naturalWidth * capK); srcCv.height = Math.round(img.naturalHeight * capK);
+    sctx = srcCv.getContext("2d", {willReadFrequently:true});
+    try{ sctx.filter = "brightness(" + (adj.b/100) + ") contrast(" + (adj.c/100) + ") saturate(" + (adj.s/100) + ")"; }catch(e){}
+    sctx.drawImage(img, 0, 0, srcCv.width, srcCv.height);
+    try{ sctx.filter = "none"; }catch(e){}
+  }
   var srcData = sctx.getImageData(0, 0, srcCv.width, srcCv.height);
   var sd = srcData.data, sw = srcCv.width, sh = srcCv.height;
   // ٢) هوموغرافي عكسي: من الناتج إلى المصدر
@@ -2199,19 +2242,8 @@ function scanModeName(m){
 function refreshEdFilter(){ $("edImg").style.filter = edPreviewActive ? "none" : edFilterStr(); }
 function buildPreviewCanvas(){
   if(!ed.img) return null;
-  var iw = ed.img.naturalWidth, ih = ed.img.naturalHeight;
-  var k = Math.min(1, 1150 / Math.max(iw, ih));
-  var cv = document.createElement("canvas");
-  cv.width = Math.max(1, Math.round(iw * k)); cv.height = Math.max(1, Math.round(ih * k));
-  var ctx = cv.getContext("2d", {willReadFrequently:true});
-  try{ ctx.filter = "brightness(" + (ed.adj.b/100) + ") contrast(" + (ed.adj.c/100) + ") saturate(" + (ed.adj.s/100) + ")"; }catch(e){}
-  ctx.drawImage(ed.img, 0, 0, cv.width, cv.height);
-  try{ ctx.filter = "none"; }catch(e){}
-  if(ed.adj.w && ed.adj.w > 0) scanWhiten(ctx, cv, ed.adj.w);
-  applyScanMode(ctx, cv, ed.adj);
-  var es = effSharpFor(ed.adj);
-  if(es > 0) scanUnsharp(ctx, cv, es/100);
-  return cv;
+  // اللوحة نفسها التي سيقصّ منها «تطبيق القص» — من buildProcessedSourceCanvas المشتركة
+  return buildProcessedSourceCanvas(ed.img, ed.adj);
 }
 function renderScanPreview(){
   edPreviewTimer = null;
