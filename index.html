@@ -3334,6 +3334,442 @@ function bgRemovePure(data, w, h, tol, statsOnly){
       for(var ai=0; ai<add.length; ai++) maskS[add[ai]] = 1;
     }
   })();
+  /* ٢ب-٥) نموذج الجسم المقاس من الصورة نفسها — إصلاح بنيوي لعيبين لا تبلغهما
+     العتبات اللونية مهما تغيّرت:
+     (أ) خلفية ملتصقة بالكتف (ستارة/فراش/ملابس ملقاة بجانب الشخص) تجلس «داخل»
+         شبه منحرف الجذع اسماً فتُحمى كأنها جسم، رغم أنها فوق خطّ الكتف الحقيقي.
+     (ب) قضم الفيض حافةَ القميص عند الزوايا السفلية حيث يقارب لونُه الجدارَ.
+     الحل: عناقيد لون الجسم تُؤخذ من الشريط السفلي الأوسط (جسم الشخص حتماً في
+     صور المعاملات)، ويُنبَت منها «جسم مقاس» بخطوات لونية صغيرة، فيُعرف خطّ
+     الكتف الحقيقي لكل عمود. ما فوق الخطّ في الجانبين (خارج عمود الرقبة) وليس
+     بشرةً ولا جزءاً من كتلة الشعر/اللحية الداكنة المتصلة بالرأس فهو خلفية
+     متخفّية تُزال، وما أزاله الفيض من الجسم المقاس أسفل الإطار يُستعاد —
+     فلا بقايا فوق الكتف ولا كتف مقصوص */
+  (function silhouetteClean(){
+    var bcl = [], bx, by;
+    for(by = Math.floor(ah * 0.90); by < ah; by += 2){
+      for(bx = Math.floor(aw * 0.15); bx < Math.floor(aw * 0.85); bx += 2){
+        var bo = (by * aw + bx) * 3, br = sm[bo], bg2 = sm[bo + 1], bb = sm[bo + 2], bf = -1;
+        for(var ci2 = 0; ci2 < bcl.length; ci2++){
+          var cl2 = bcl[ci2], dr2 = br - cl2.r, dg2 = bg2 - cl2.g, db2 = bb - cl2.b;
+          if(dr2 * dr2 + dg2 * dg2 + db2 * db2 < 42 * 42){ bf = ci2; break; }
+        }
+        if(bf < 0){ if(bcl.length < 16) bcl.push({r: br, g: bg2, b: bb, n: 1}); }
+        else { var cc2 = bcl[bf]; cc2.n++; cc2.r += (br - cc2.r) / cc2.n; cc2.g += (bg2 - cc2.g) / cc2.n; cc2.b += (bb - cc2.b) / cc2.n; }
+      }
+    }
+    if(!bcl.length) return;
+    var bodyMatchSq = Math.pow(T1 * 0.9, 2);
+    var body = new Uint8Array(an), bst = new Int32Array(an), bsp = 0;
+    function bPush(j, from){
+      if(body[j]) return;
+      if(bgClusterDist2(bcl, smData, j * 4) > bodyMatchSq) return;
+      if(from >= 0 && stepFrom(j, from) > stepSq) return;
+      body[j] = 1; bst[bsp++] = j;
+    }
+    for(bx = 0; bx < aw; bx++) bPush((ah - 1) * aw + bx, -1);
+    var yMin = Math.floor(ah * 0.50);
+    while(bsp > 0){
+      var bi = bst[--bsp], bx2 = bi % aw, by2 = (bi / aw)|0;
+      if(bx2 > 0) bPush(bi - 1, bi);
+      if(bx2 < aw - 1) bPush(bi + 1, bi);
+      if(by2 > yMin) bPush(bi - aw, bi);
+      if(by2 < ah - 1) bPush(bi + aw, bi);
+    }
+    var bodyN = 0, j2;
+    for(j2 = 0; j2 < an; j2++) bodyN += body[j2];
+    /* بلا جسم مقاس معتبر متصل بأسفل الوسط لا يُوثق بالنموذج — تُترك النتيجة كما هي */
+    if(bodyN < an * 0.04 || !body[(ah - 1) * aw + Math.floor(aw * 0.47)]) return;
+    // خطّ الكتف الحقيقي لكل عمود: أعلى بكسل جسم، مموّهاً بوسيط الجيران ضدّ القفزات
+    var topB = new Int32Array(aw), med = [];
+    for(bx = 0; bx < aw; bx++){
+      var tp = ah;
+      for(by = yMin; by < ah; by++){ if(body[by * aw + bx]){ tp = by; break; } }
+      topB[bx] = tp;
+    }
+    for(bx = 0; bx < aw; bx++){
+      med.length = 0;
+      for(var mx2 = Math.max(0, bx - 3); mx2 <= Math.min(aw - 1, bx + 3); mx2++) if(topB[mx2] < ah) med.push(topB[mx2]);
+      if(med.length >= 3){ med.sort(function(a, b){ return a - b; }); topB[bx] = med[med.length >> 1]; }
+      else topB[bx] = ah;
+    }
+    /* خطّ ثانٍ أعمق: أعلى كتلة الجسم المتصلة بأسفل العمود (صعود يتسامح مع فجوات
+       ≤3 خلايا). بين الخطّين قد يتدلّى شريط رفيع من الكومة فوق الكتف الحقيقي —
+       يُنظَّف فقط إن كان الخلاف بين الخطّين ضحلاً (≤6% من الارتفاع)؛ فالخلاف
+       العميق يعني خطّاً غير موثوق (ظلّ قميص واسع مثلاً) فلا حفر أبداً */
+    var colTop = new Int32Array(aw);
+    for(bx = 0; bx < aw; bx++){
+      var yLast2 = -1;
+      for(by = ah - 1; by >= yMin; by--){ if(body[by * aw + bx]){ yLast2 = by; break; } }
+      if(yLast2 < 0){ colTop[bx] = ah; continue; }
+      var yTop2 = yLast2, gapN2 = 0;
+      for(by = yLast2 - 1; by >= yMin; by--){
+        if(body[by * aw + bx]){ yTop2 = by; gapN2 = 0; }
+        else { gapN2++; if(gapN2 > 3) break; }
+      }
+      colTop[bx] = yTop2;
+    }
+    // كتلة البشرة المتصلة بالوجه: تُنبَت من لبّ الوجه عبر بكسلات شبيهة بالبشرة
+    // بخطوات لونية محدودة — الوجه والرقبة والأذن متصلة داخلياً بخطوات صغيرة،
+    // وحدّها مع أي قماش قفزة حادّة، فلا تعبر الكتلة إلى قماش بيج يطابق البشرة
+    // لونياً (وهو كثير في الخلفيات المنزلية) مهما لامسها
+    var skinM = new Uint8Array(an), sst = new Int32Array(an), ssp = 0;
+    function sPush(j, from){
+      if(skinM[j]) return;
+      var o = j * 3;
+      if(!bgSkinLike(sm[o], sm[o + 1], sm[o + 2])) return;
+      if(from >= 0 && stepFrom(j, from) > stepSq * 1.5) return;
+      skinM[j] = 1; sst[ssp++] = j;
+    }
+    for(j2 = 0; j2 < an; j2++){
+      var sx3 = j2 % aw, sy3 = (j2 / aw)|0;
+      var ex3 = (sx3 / aw - 0.47) / 0.19, ey3 = (sy3 / ah - 0.44) / 0.24;
+      if(ex3 * ex3 + ey3 * ey3 <= 1) sPush(j2, -1);
+    }
+    while(ssp > 0){
+      var si = sst[--ssp], sx4 = si % aw, sy4 = (si / aw)|0;
+      if(sx4 > 0) sPush(si - 1, si);
+      if(sx4 < aw - 1) sPush(si + 1, si);
+      if(sy4 > 0) sPush(si - aw, si);
+      if(sy4 < ah - 1) sPush(si + aw, si);
+    }
+    var skinN = 0;
+    for(j2 = 0; j2 < an; j2++) skinN += skinM[j2];
+    /* حدّ الشخص المقاس لكل صفّ: أقصى امتداد للبشرة المتصلة أو الجسم المقاس في
+       الصفّ، موسّعاً بمرشّح أعظمية ±3 صفوف ضدّ ثقوب الظلّ العابرة. الشعر واللحية
+       أعرض من البشرة التي فوقهما بقليل فقط، فهامش 3% بعد الحدّ يحميهما، أما
+       كومة القماش فتمتدّ أبعد من الحدّ بكثير — فتُزال حتى داكنُها الذي تسرّب
+       سابقاً إلى «كتلة الشعر» عبر ملامسته اللحيةَ */
+    var rEdge = new Int32Array(ah), lEdge = new Int32Array(ah), ey4;
+    for(ey4 = 0; ey4 < ah; ey4++){
+      var re = -1, le = -1;
+      for(var ex4 = 0; ex4 < aw; ex4++){
+        var ej = ey4 * aw + ex4;
+        if(skinM[ej] || body[ej]){ if(le < 0) le = ex4; re = ex4; }
+      }
+      rEdge[ey4] = re; lEdge[ey4] = le;
+    }
+    var rEdge2 = new Int32Array(ah), lEdge2 = new Int32Array(ah);
+    for(ey4 = 0; ey4 < ah; ey4++){
+      var rm = -1, lm = -1;
+      for(var wy = Math.max(0, ey4 - 3); wy <= Math.min(ah - 1, ey4 + 3); wy++){
+        if(rEdge[wy] > rm) rm = rEdge[wy];
+        if(lEdge[wy] >= 0 && (lm < 0 || lEdge[wy] < lm)) lm = lEdge[wy];
+      }
+      rEdge2[ey4] = rm; lEdge2[ey4] = lm;
+    }
+    var marginPx = Math.round(aw * 0.03);
+    /* ظلّ الجسم الحقيقي: لونٌ اتجاهه مطابق لعنقود جسم ونسبته منه متّسقة على
+       القنوات الثلاث (إضاءة أخفت فقط) — أما قماش الكومة البني فأقنعه النسب
+       متفاوتة (يسقط أزرقه أسرع من أحمره) فليس ظلّاً للقميص ولو قاربه سطوعاً */
+    function isBodyShade(j){
+      var o = j * 3, r = sm[o], g = sm[o + 1], b = sm[o + 2];
+      var lum = (r + g + b) / 3;
+      for(var c = 0; c < bcl.length; c++){
+        var cl = bcl[c], clLum = (cl.r + cl.g + cl.b) / 3;
+        if(clLum < 60) continue;
+        var ratio = lum / clLum;
+        if(ratio < 0.45 || ratio > 1.03) continue;
+        if(Math.abs(r - cl.r * ratio) <= 26 && Math.abs(g - cl.g * ratio) <= 26 && Math.abs(b - cl.b * ratio) <= 26) return true;
+      }
+      return false;
+    }
+    // (أ) إزالة المتخفّي فوق خطّ الكتف في الجانبين — فقط إن وُجدت كتلة بشرة
+    // معتبرة متصلة بالوجه؛ بدونها لا مرجع آمن للتمييز فتُترك النتيجة كما هي
+    if(skinN >= an * 0.01){
+      for(j2 = 0; j2 < an; j2++){
+        if(maskS[j2]) continue;
+        var px = j2 % aw, py = (j2 / aw)|0;
+        var pfx = px / aw, pfy = py / ah;
+        if(pfy < 0.50 || pfy > 0.90) continue;
+        if(Math.abs(pfx - 0.47) < 0.13) continue;
+        if(topB[px] >= ah) continue;
+        if(py >= topB[px]){
+          /* شريط التدلّي بين الخطّين: يُنظَّف بشروط أشدّ — بكسل لا يطابق لون
+             الجسم ولا ظلَّه المتّسق، فلا يُمسّ قميصٌ ولو اختلف خطّاه بعمق */
+          if(py >= colTop[px] || colTop[px] - topB[px] > Math.round(ah * 0.22)) continue;
+          if(bgClusterDist2(bcl, smData, j2 * 4) <= bodyMatchSq) continue;
+          if(isBodyShade(j2)) continue;
+        }
+        if(skinM[j2]) continue;
+        var po = j2 * 3;
+        if(Math.max(sm[po], sm[po + 1], sm[po + 2]) < 70){
+          // داكن (شعر/لحية): يُحمى فقط داخل حدّ الشخص المقاس + هامش؛ ما تجاوزه
+          // قماش داكن ملاصق تسرّب لونه إلى الحماية القديمة فيُزال
+          var ed = pfx >= 0.47 ? rEdge2[py] : lEdge2[py];
+          if(ed < 0) continue;
+          if(pfx >= 0.47 && px <= ed + marginPx) continue;
+          if(pfx < 0.47 && px >= ed - marginPx) continue;
+        }
+        maskS[j2] = 1;
+      }
+    }
+    // (ب) استعادة ما قضمه الفيض من الجسم المقاس أسفل الإطار
+    for(j2 = 0; j2 < an; j2++){
+      if(maskS[j2] && body[j2] && ((j2 / aw)|0) >= ah * 0.78) maskS[j2] = 0;
+    }
+  })();
+  /* ٢ب-٦) قصّ ظلّي عند خطّ الكتف وجانب الفكّ — آخر بقايا الكومة لا تبلغها
+     العتبات اللونية لأنها ملتصقة بالشخص وقماشها البني/العنّابي «شبيه بالبشرة»
+     في YCbCr فينجو من كل مسح، والنموذج الواسع للجسم يتسلّقه لأنه قريب من ظلّ
+     القميص فيُحسب جسماً ويُحمى. الحسم هندسي:
+     (أ) جسم صارم يُنبَت من أسفل الإطار بخطوات لونية ضيّقة جداً وسقف انحراف
+         صغير عن لون الجسم الغالب، فيتوقّف عند حدّ القميص الحقيقي ولا يعبر
+         قفزة القماش البني — وما فوق خطّ قمّته في أعمدة الجانبين (خارج عرض
+         الرقبة) وليس قماشاً بيجاً ولا شعراً/لحية داكنة محايدة فهو قماش كومة
+         متدلٍّ على الكتف يُزال حتى الملتصق بحافة الإطار.
+     (ب) جانب الفكّ (fy 0.575–0.72): حدّ الشخص (بشرة أو داكن محايد) لا يتّسع
+         نزولاً في هذا الحزام أبداً، فأي اتّساع مفاجئ هو نتوء قماش خلف اللحية
+         يُقصّ ما تجاوز الحدّ الأصغري المتصاعد بهامش صغير — مع إيقاف القصّ في
+         أي صفّ بدأ فيه قماش القميص فعلاً وحماية القماش البيج دائماً */
+  (function shoulderTrim(){
+    var dr0=0, dg0=0, db0=0, dn0=0, sx, sy;
+    for(sy=Math.floor(ah*0.93); sy<ah; sy++) for(sx=Math.floor(aw*0.30); sx<Math.floor(aw*0.65); sx++){
+      var so9=(sy*aw+sx)*3; dr0+=sm[so9]; dg0+=sm[so9+1]; db0+=sm[so9+2]; dn0++;
+    }
+    if(!dn0) return;
+    dr0/=dn0; dg0/=dn0; db0/=dn0;
+    function tightBody(j){
+      var o=j*3, dd0=sm[o]-dr0, dd1=sm[o+1]-dg0, dd2=sm[o+2]-db0;
+      return dd0*dd0+dd1*dd1+dd2*dd2 <= 50*50;
+    }
+    /* شبيه بالجسم: انحراف أوسع يشمل قميص الظلّ (انحرافه ~82 عن لون الجسم
+       المضيء) — حمايته في مسح الفكّ واجبة فظلّ القميص جسمٌ لا بقايا، أما قماش
+       الكومة البني/العنّابي فانحرافه ≥180 فلا تشمله الحماية */
+    function bodyIsh(j){
+      var o=j*3, dd0=sm[o]-dr0, dd1=sm[o+1]-dg0, dd2=sm[o+2]-db0;
+      return dd0*dd0+dd1*dd1+dd2*dd2 <= 100*100;
+    }
+    function neutralDark(j){
+      var o=j*3, mx=Math.max(sm[o],sm[o+1],sm[o+2]), mn=Math.min(sm[o],sm[o+1],sm[o+2]);
+      return mx < 130 && mx-mn <= 26;
+    }
+    var sBody=new Uint8Array(an), sSt=new Int32Array(an), sSp=0;
+    /* الخطوة على النسخة المنعّمة لا الأصلية: نسيج القميص نفسه يقفز على الأصل
+       بأكثر من أي عتبة ضيّقة فيموت الفيض عند قاعدته، أما على المنعّمة فخطوات
+       القميص الداخلية صغيرة وحدّه مع قماش الكومة قفزة واحدة كبيرة تقف عندها */
+    var sStepSq = 520, sDriftSq = 100*100;
+    function sPush(j, from){
+      if(sBody[j]) return;
+      var o=j*3, dd0=sm[o]-dr0, dd1=sm[o+1]-dg0, dd2=sm[o+2]-db0;
+      if(dd0*dd0+dd1*dd1+dd2*dd2 > sDriftSq) return;
+      if(from>=0){
+        var fo=from*3, sd0=sm[o]-sm[fo], sd1=sm[o+1]-sm[fo+1], sd2=sm[o+2]-sm[fo+2];
+        if(sd0*sd0+sd1*sd1+sd2*sd2 > sStepSq) return;
+      }
+      sBody[j]=1; sSt[sSp++]=j;
+    }
+    for(sx=0; sx<aw; sx++){ sPush((ah-1)*aw+sx, -1); sPush((ah-2)*aw+sx, -1); }
+    while(sSp>0){
+      var sj=sSt[--sSp], sx2=sj%aw, sy2=(sj/aw)|0;
+      if(sx2>0) sPush(sj-1, sj);
+      if(sx2<aw-1) sPush(sj+1, sj);
+      if(sy2>0) sPush(sj-aw, sj);
+      if(sy2<ah-1) sPush(sj+aw, sj);
+    }
+    var sTop=new Int32Array(aw), cx9, cy9;
+    for(cx9=0; cx9<aw; cx9++){
+      var tp=ah;
+      for(cy9=Math.floor(ah*0.40); cy9<ah; cy9++){ if(sBody[cy9*aw+cx9]){ tp=cy9; break; } }
+      sTop[cx9]=tp;
+    }
+    /* خطّ كتف مموّه بوسيط الجيران (±10 أعمدة): عمود تسلّقه الفيض عبر منحدر
+       لوني خفيف إلى شريط كومة فوق الياقة يعلو خطُّه عن جيرانه شذوذاً، فيُعاد
+       إلى الخطّ الأملس (بهامش 1.5% من الارتفاع) ويُقصّ ما بينهما بالحمايات
+       نفسها — القميص الحقيقي بيج ضيّق فلا يُمسّ أبداً */
+    var sTopS=new Int32Array(aw), sWin=[];
+    for(cx9=0; cx9<aw; cx9++){
+      sWin.length=0;
+      for(var wx9=Math.max(0, cx9-10); wx9<=Math.min(aw-1, cx9+10); wx9++) if(sTop[wx9]<ah) sWin.push(sTop[wx9]);
+      if(!sWin.length){ sTopS[cx9]=ah; continue; }
+      sWin.sort(function(a,b){ return a-b; });
+      sTopS[cx9]=sWin[sWin.length>>1];
+    }
+    // (أ) قصّ ما فوق خطّ الكتف في الجانبين
+    var gateX=aw*0.16, stripMax=Math.round(ah*0.13);
+    for(cx9=0; cx9<aw; cx9++){
+      if(Math.abs(cx9/aw-0.47) < gateX/aw) continue;
+      var st9=sTop[cx9];
+      if(st9 < sTopS[cx9] - Math.round(ah*0.015)) st9 = sTopS[cx9] - Math.round(ah*0.015);
+      if(st9>=ah || st9 < ah*0.55 || st9 > ah*0.97) continue;
+      var yFrom=Math.max(Math.floor(ah*0.66), st9-stripMax);
+      for(cy9=yFrom; cy9<st9-1; cy9++){
+        var j9=cy9*aw+cx9;
+        if(maskS[j9]) continue;
+        if(inHeadZone(cx9, cy9)) continue;
+        if(neutralDark(j9)) continue;
+        if(tightBody(j9)) continue;
+        var o9=j9*3;
+        if(bgSkinStrong(sm[o9],sm[o9+1],sm[o9+2])){
+          var ex9=(cx9/aw-0.47)/0.20, ey9=(cy9/ah-0.40)/0.28;
+          if(ex9*ex9+ey9*ey9 <= 1) continue;
+        }
+        maskS[j9]=1;
+      }
+    }
+    // (ب) قصّ نتوء جانب الفكّ
+    var bandY0=Math.floor(ah*0.575), bandY1=Math.floor(ah*0.72);
+    var mrg=Math.max(2, Math.round(aw*0.004)), reach=Math.round(aw*0.09);
+    for(var side=0; side<2; side++){
+      var core=new Int32Array(ah), yy9, xx9;
+      for(yy9=bandY0; yy9<=bandY1; yy9++){
+        var ed=-1;
+        for(xx9=0; xx9<aw; xx9++){
+          var jj=yy9*aw+xx9;
+          if(maskS[jj]) continue;
+          var oo=jj*3;
+          if(bgSkinLike(sm[oo],sm[oo+1],sm[oo+2]) || neutralDark(jj)){
+            if(side===0){ if(xx9>ed) ed=xx9; }
+            else { ed = ed<0 ? xx9 : Math.min(ed, xx9); }
+          }
+        }
+        core[yy9]=ed;
+      }
+      /* حدّ مموّه بوسيط نافذة ±8 صفوف: ثلمة صفٍّ واحد في حافة اللحية لا تخفض
+         الحدّ، وقفزة النتوء المفاجئة لا ترفعه لأن الحدّ لا يتّسع نزولاً أبداً */
+      var smCore=new Int32Array(ah), win=[];
+      for(yy9=bandY0; yy9<=bandY1; yy9++){
+        win.length=0;
+        for(var wy9=Math.max(bandY0, yy9-8); wy9<=Math.min(bandY1, yy9+8); wy9++) if(core[wy9]>=0) win.push(core[wy9]);
+        if(!win.length){ smCore[yy9]=-1; continue; }
+        win.sort(function(a,b){ return a-b; });
+        smCore[yy9]=win[win.length>>1];
+      }
+      var allowed=-1;
+      for(yy9=bandY0; yy9<=bandY1; yy9++){
+        var ce=smCore[yy9];
+        if(ce<0) continue;
+        allowed = allowed<0 ? ce : (side===0 ? Math.min(allowed, ce) : Math.max(allowed, ce));
+        /* مسح من الحدّ إلى الخارج: القماش البيج نفسه لا يُقصّ أبداً، والمسح
+           يتوقّف نهائياً عند أول كتلة بيج متصلة (≥4 خلايا) — كتف القميص بدأ */
+        var beigeRun=0;
+        for(var stp=1; stp<=reach; stp++){
+          var xx9 = side===0 ? allowed+mrg+stp-1 : allowed-mrg-stp+1;
+          if(xx9<0 || xx9>=aw) break;
+          var jt=yy9*aw+xx9;
+          if(maskS[jt]){ beigeRun=0; continue; }
+          if(bodyIsh(jt)){ beigeRun++; if(beigeRun>=4) break; continue; }
+          beigeRun=0;
+          maskS[jt]=1;
+        }
+      }
+    }
+    /* (ب٢) قصّ الحاشية الملوّنة الملتصقة باللحية: إسفين قماش بنفسجي/عنّابي
+       يجلس بين اللحية والخلفية المزالة، لونه «بشرة» في YCbCr فيحميه كلُّ مسح،
+       لكن صبغته بنفسجية (قناته الزرقاء ≥ خضرائه) — والبشرة واللحية والقميص
+       قناتها الخضراء أعلى من الزرقاء دائماً. من حدّ اللحية الداكن المحايد
+       (لا يتّسع نزولاً) يُمسح كل مشبّع بنفسجي الصبغة أو شديد التشبّع غير
+       البشري، فتُقتلع الحاشية وتبقى اللحية (محايدة) والبشرة (خضراؤها أعلى) */
+    var band2Y1=Math.floor(ah*0.735), reach2=Math.round(aw*0.045);
+    for(var side2=0; side2<2; side2++){
+      var hard=new Int32Array(ah), yy8, xx8;
+      for(yy8=bandY0; yy8<=band2Y1; yy8++){
+        var hed=-1;
+        for(xx8=0; xx8<aw; xx8++){
+          var hj=yy8*aw+xx8;
+          if(maskS[hj]) continue;
+          if(neutralDark(hj)){
+            if(side2===0){ if(xx8>hed) hed=xx8; }
+            else { hed = hed<0 ? xx8 : Math.min(hed, xx8); }
+          }
+        }
+        hard[yy8]=hed;
+      }
+      var smHard=new Int32Array(ah), hWin=[];
+      for(yy8=bandY0; yy8<=band2Y1; yy8++){
+        hWin.length=0;
+        for(var hy8=Math.max(bandY0, yy8-8); hy8<=Math.min(band2Y1, yy8+8); hy8++) if(hard[hy8]>=0) hWin.push(hard[hy8]);
+        if(!hWin.length){ smHard[yy8]=-1; continue; }
+        hWin.sort(function(a,b){ return a-b; });
+        smHard[yy8]=hWin[hWin.length>>1];
+      }
+      var hAllowed=-1;
+      for(yy8=bandY0; yy8<=band2Y1; yy8++){
+        var hc=smHard[yy8];
+        if(hc<0) continue;
+        hAllowed = hAllowed<0 ? hc : (side2===0 ? Math.min(hAllowed, hc) : Math.max(hAllowed, hc));
+        /* المسح في الاتجاهين من الحدّ: أجزاء الحاشية الملوّنة تقع داخل حدّ
+           قماشها المنقّش المحايد لا خارجه، واللحية والبشرة والرقبة محميّة
+           بقواعد اللون نفسها مهما اتّجه المسح */
+        for(var hstp=-reach2; hstp<=reach2; hstp++){
+          var hx8 = side2===0 ? hAllowed+hstp : hAllowed-hstp;
+          if(hx8<0 || hx8>=aw) continue;
+          var hjt=yy8*aw+hx8;
+          if(maskS[hjt]) continue;
+          if(bodyIsh(hjt)) continue;
+          var ho=hjt*3, hr=sm[ho], hg=sm[ho+1], hb=sm[ho+2];
+          var hmx=Math.max(hr,hg,hb), hmn=Math.min(hr,hg,hb), hrng=hmx-hmn;
+          if((hb >= hg+4 && hrng >= 16) || (hrng > 40 && !bgSkinStrong(hr,hg,hb))) maskS[hjt]=1;
+        }
+      }
+    }
+    /* (ب٣) وتر الفكّ: بين حدّ اللحية أعلى الحزام (fy≈0.59) وحدّ الرقبة أسفله
+       (fy≈0.73) ينحني حدّ الشخص الحقيقي إلى الداخل دائماً، فالوتر المستقيم
+       بين المرساتين سقفٌ هندسي آمن: كل مقدمة تجاوزته بأكثر من هامش صغير في
+       هذا الحزام هي قماش الكومة المتدلّي بجانب الفكّ مهما تشابهت ألوانه —
+       مع حماية الداكن الكثيف (لحية) والبشرة القوية داخل إهليج الرأس والجسم */
+    var chY0=Math.floor(ah*0.605), chY1=Math.floor(ah*0.735), chMrg=Math.round(aw*0.006), chReach=Math.round(aw*0.05);
+    for(var side3=0; side3<2; side3++){
+      var cEdge=new Int32Array(ah), cy8, cx8;
+      /* مسح الحدّ محصور في نطاق الفكّ والرقبة: خارجه تقع بقايا منقّشة بجانب
+         الياقة وقميصٌ ظلُّه «شبيه بالبشرة» فيُفسدان المرساة السفلية تماماً */
+      var cLo = side3===0 ? Math.floor(aw*0.40) : Math.floor(aw*0.22);
+      var cHi = side3===0 ? Math.floor(aw*0.72) : Math.floor(aw*0.55);
+      for(cy8=Math.floor(ah*0.585); cy8<=chY1; cy8++){
+        var ced=-1;
+        for(cx8=cLo; cx8<=cHi; cx8++){
+          var cj=cy8*aw+cx8;
+          if(maskS[cj]) continue;
+          var co=cj*3;
+          if(bgSkinLike(sm[co],sm[co+1],sm[co+2]) || neutralDark(cj)){
+            if(side3===0){ if(cx8>ced) ced=cx8; }
+            else { ced = ced<0 ? cx8 : Math.min(ced, cx8); }
+          }
+        }
+        cEdge[cy8]=ced;
+      }
+      function chAnchor(yA, yB, pct){
+        var vals=[];
+        for(var yy8=yA; yy8<=yB; yy8++) if(cEdge[yy8]>=0) vals.push(cEdge[yy8]);
+        if(vals.length<3) return -1;
+        vals.sort(function(a,b){ return a-b; });
+        return vals[Math.min(vals.length-1, Math.floor(vals.length*pct))];
+      }
+      var aTop=chAnchor(Math.floor(ah*0.585), Math.floor(ah*0.605), 0.5);
+      /* المرساة السفلية: شريط منقّش بجانب الياقة يلوّث كل صفوف نافذتها فلا
+         مرساة مقاسة نظيفة — تُقبل المقاسة فقط داخل نطاق الرقبة المعقول حول
+         المركز (نصف عرض الرقبة ≈ 0.128 من العرض كما في شبه منحرف الجذع)،
+         وإلا تُستعمل حافة الرقبة الافتراضية عند المركز ± 0.128 */
+      var aBotM=chAnchor(Math.floor(ah*0.72), chY1, side3===0 ? 0 : 1);
+      var c47=aw*0.47;
+      var aBotDef = side3===0 ? Math.round(c47 + aw*0.128) : Math.round(c47 - aw*0.128);
+      var aBot = aBotDef;
+      if(aBotM>=0){
+        var offM = side3===0 ? aBotM - c47 : c47 - aBotM;
+        if(offM >= aw*0.08 && offM <= aw*0.17) aBot = aBotM;
+      }
+      if(aTop<0) continue;
+      var offT = side3===0 ? aTop - c47 : c47 - aTop;
+      if(offT < aw*0.10 || offT > aw*0.23) continue;
+      for(cy8=chY0; cy8<=chY1; cy8++){
+        var ct=(cy8-chY0)/Math.max(1, chY1-chY0);
+        var chord=aTop+(aBot-aTop)*ct;
+        for(var cstp=0; cstp<=chReach; cstp++){
+          var cx9b = side3===0 ? Math.round(chord)+chMrg+cstp : Math.round(chord)-chMrg-cstp;
+          if(cx9b<0 || cx9b>=aw) break;
+          var cjt=cy8*aw+cx9b;
+          if(maskS[cjt]) continue;
+          if(bodyIsh(cjt)) continue;
+          var co2=cjt*3;
+          if(Math.max(sm[co2],sm[co2+1],sm[co2+2]) < 70) continue;
+          /* بشرة دافئة حقيقية (خضراؤها أعلى من زرقائها) محميّة دائماً — أما
+             العنّابي فزرقاؤه أعلى من خضرائه فلا تحميه هذه القاعدة أبداً */
+          if(bgSkinStrong(sm[co2],sm[co2+1],sm[co2+2]) && sm[co2+1] > sm[co2+2]) continue;
+          maskS[cjt]=1;
+        }
+      }
+    }
+  })();
   /* ٢ج) إصلاح بنيوي بعد الفيض والمسح — ثلاث خطوات على قناع التحليل:
      (أ) ردم الثقوب المغلقة: بكسل «خلفية» لا يصله أي مسار من حدود الصورة عبر
          بكسلات الخلفية هو ثقب داخل الشخص نفسه (ياقة، كتف، داخل الشعر واللحية)
@@ -3409,6 +3845,70 @@ function bgRemovePure(data, w, h, tol, statsOnly){
       for(i2=0;i2<an;i2++) if(!maskS[i2] && !keep[label[i2]]) maskS[i2] = 1;
     }
   })();
+  /* ٢ج-٢) مسح القماش العنّابي بجانب الرقبة والكتف — يعمل بعد تنظيف القناع (٢ج) عمداً: ردم الثقوب المغلقة كان يعيد الكتلة كلما أحاطت بها حلقة خلفية غير مزالة، فموضعه هنا يجعل إزالته نهائية — كتلة قماش أحمر داكن
+     (في الصورة المرجعية: ‏fx≈0.58–0.75‎، ‏fy≈0.55–0.78‎) نجت من كل المسوح
+     السابقة لثلاثة أسباب مجتمعة: لونها يقع في نطاق ‏YCbCr‎ «شبيه بالبشرة»
+     فحماها كل حارس بشرة، وزرقاؤها ليست أعلى من خضرائها بما يكفي لمسح
+     الحاشية البنفسجية (ب٢)، وامتدادها (‎≈17%‎ من العرض) أوسع بكثير من مدى
+     وتر الفكّ (ب٣) ونموّ الحوافّ. تعريف القماش هنا صارم ولا يطال الشخص:
+       - أحمر مهيمن بقوة: ‏R−G ≥ 30‎ و‏R−B ≥ 18‎ وتشبّع ‏(max−min) ≥ 35‎
+       - أخضر منخفض نسبةً إلى الأحمر ‏(G ≤ 0.58·R)‎ — بشرة الوجه والرقبة
+         أخضرها ‎≈0.7‎ من أحمرها فلا تدخل التعريف أبداً ولو اشتدّ ظلّها
+       - الزرقاء قريبة من الخضراء أو أعلى منها ‏(B ≥ G−12)‎ — البشرة الدافئة
+         خضراؤها أعلى من زرقائها بـ25 فأكثر، فتُستبعد مرّتين
+       - الشعر واللحية داكنان محايدان (‏R−G‎ صغير) فلا يدخلان التعريف،
+         والقميص البيج أخضره ‎≈0.9‎ من أحمره فلا يدخله أيضاً
+     النطاق محصور في حزام الرقبة والكتف ‏(fy 0.48–0.85)‎ خارج عمود الرقبة
+     ‏(|fx−0.47| ≥ 0.095)‎ الذي يحمي الرقبة والذقن والشفاه. التنفيذ فيضٌ متّصل
+     يُزرع من بكسلات القماش الملاصقة لخلفية مزالة فعلاً أو لحافة الصورة،
+     ويعبر بكسلات القماش فقط فيبتلع الكتلة كاملة مهما اتّسعت ويقف عند أول
+     بكسل بشرة/شعر/قميص، ثم مسح مباشر بالتعريف نفسه لأي بقعة قماش منفصلة
+     (نقشة متقطّعة) داخل الحزام */
+  (function maroonSweep(){
+    function isMaroon(j){
+      var o = j*3, r = sm[o], g = sm[o+1], b = sm[o+2];
+      if(r < 70) return false;
+      if(r - g < 30 || r - b < 18) return false;
+      if(Math.max(r, g, b) - Math.min(r, g, b) < 35) return false;
+      if(g > r * 0.58) return false;
+      if(b < g - 12) return false;
+      if(bgSkinStrong(r, g, b) && g > b + 25) return false;
+      return true;
+    }
+    function inBand(j){
+      var bx = j % aw, by = (j / aw)|0;
+      var fx = bx / aw, fy = by / ah;
+      if(fy < 0.48 || fy > 0.85) return false;
+      if(Math.abs(fx - 0.47) < 0.095) return false;
+      /* لا حماية هندسية إضافية (إهليج رأس/وجه): الإهليج الواسع كان يحمي ركن
+         الكتلة العلوي الملاصق للفكّ كأنه وجه فتبقّى آلاف البكسلات — تعريف
+         اللون الصارم وحده يستبعد البشرة (نسبة الأخضر) والشعر واللحية
+         (حياد داكن) والقميص (بيج)، وعمود الرقبة أعلاه يحمي الشفاه والذقن */
+      return true;
+    }
+    var mSt = new Int32Array(an), mSp = 0, mSeen = new Uint8Array(an);
+    function pushM(j){
+      if(mSeen[j] || maskS[j] || !inBand(j) || !isMaroon(j)) return;
+      mSeen[j] = 1; mSt[mSp++] = j;
+    }
+    for(var j=0; j<an; j++){
+      if(maskS[j] || !inBand(j) || !isMaroon(j)) continue;
+      var sx = j % aw, sy = (j / aw)|0;
+      if(sx === 0 || sx === aw-1 || (sx > 0 && maskS[j-1]) || (sx < aw-1 && maskS[j+1]) ||
+         (sy > 0 && maskS[j-aw]) || (sy < ah-1 && maskS[j+aw])) pushM(j);
+    }
+    while(mSp > 0){
+      var ci = mSt[--mSp]; maskS[ci] = 1;
+      var cx2 = ci % aw, cy2 = (ci / aw)|0;
+      if(cx2 > 0) pushM(ci-1);
+      if(cx2 < aw-1) pushM(ci+1);
+      if(cy2 > 0) pushM(ci-aw);
+      if(cy2 < ah-1) pushM(ci+aw);
+    }
+    for(var j2=0; j2<an; j2++){
+      if(!maskS[j2] && inBand(j2) && isMaroon(j2)) maskS[j2] = 1;
+    }
+  })();
   var skinTot = 0, skinGone = 0, bgS = 0, bodyTot = 0, bodyGone = 0;
   var zx0 = Math.floor(aw * 0.27), zx1 = Math.ceil(aw * 0.73), zy0 = Math.floor(ah * 0.08), zy1 = Math.ceil(ah * 0.55);
   var bx0 = Math.floor(aw * 0.25), bx1 = Math.ceil(aw * 0.75), by0 = Math.floor(ah * 0.75);
@@ -3439,7 +3939,14 @@ function bgRemovePure(data, w, h, tol, statsOnly){
   for(i=0;i<an;i++){
     var jx = i % aw, jy = (i / aw)|0, jo = i*3;
     var hx3 = (jx/aw - 0.47)/0.22, hy3 = (jy/ah - 0.42)/0.32;
-    if(hx3*hx3 + hy3*hy3 <= 1 && (bgSkinStrong(sm[jo], sm[jo+1], sm[jo+2]) || Math.max(sm[jo], sm[jo+1], sm[jo+2]) < 70)){
+    /* القماش العنّابي بجانب الفكّ يقع داخل إهليج القياس هذا وهو «بشرة قوية»
+       بقياس YCbCr زوراً — احتساب إزالته الصحيحة «ضرراً بالرأس» كان يسمّم
+       بوابة الأمان فيُرفض المسح الآمن كله ويبقى القماش. بكسلات القماش
+       (تعريف ٢ج-٢ نفسه) لا تدخل عدّاد الرأس أصلاً: لا مجموعاً ولا ضرراً */
+    var mR = sm[jo], mG = sm[jo+1], mB = sm[jo+2];
+    var isMaroonMeas = mR >= 70 && mR - mG >= 30 && mR - mB >= 18 &&
+      (Math.max(mR, mG, mB) - Math.min(mR, mG, mB)) >= 35 && mG <= mR * 0.58 && mB >= mG - 12;
+    if(!isMaroonMeas && hx3*hx3 + hy3*hy3 <= 1 && (bgSkinStrong(sm[jo], sm[jo+1], sm[jo+2]) || Math.max(sm[jo], sm[jo+1], sm[jo+2]) < 70)){
       hdTot++; if(maskS[i]) hdGone++;
     }
     if(!inHeadZone(jx, jy) && !inTorsoZone(jx, jy)){ lfTot++; if(!maskS[i]) lfKept++; }
