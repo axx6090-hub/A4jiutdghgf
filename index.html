@@ -282,6 +282,15 @@
   .scan-mode.on{background:var(--red); border-color:var(--red); color:#fff;}
   .scan-mode-label{font-size:13px; font-weight:800; color:#cfc9cf;}
   .scan-preview-tag{font-size:12.5px; font-weight:800; color:#9fd69f; background:#232b23; border:1px solid #3c523c; border-radius:99px; padding:4px 12px; line-height:1.7;}
+  /* وضع الأبيض والأسود: المعاينة أحادية خالصة — يُفرض الرمادي على صورة المعاينة نفسها
+     مهما كان مصدر بكسلاتها، ومقابض الزوايا وعدسة التكبير بألوان رمادية محايدة،
+     فلا يبقى أي عنصر أحمر/وردي فوق الصورة أو حولها */
+  #editor.bw-on #edImg{filter:grayscale(1) contrast(1.03) !important;}
+  #editor.bw-on .handle{background:#3d3d3d;}
+  #editor.bw-on .loupe{box-shadow:0 12px 32px rgba(0,0,0,.6), 0 0 0 2.5px #3d3d3d;}
+  #editor.bw-on .loupe .cross-h, #editor.bw-on .loupe .cross-v{background:rgba(40,40,40,.85);}
+  #editor.bw-on .loupe .cdot{box-shadow:0 0 0 1.5px #3d3d3d;}
+  #editor.bw-on .loupe-num{background:#3d3d3d;}
   .ed-sliders{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:6px 16px;}
   .ed-sliders label{font-size:13px; font-weight:700; color:#cfc9cf; display:flex; flex-direction:column; gap:2px;}
   .ed-sliders input[type="range"]{accent-color:var(--red); width:100%;}
@@ -1917,56 +1926,67 @@ function scanContrastStretch(sctx, cv){
   sctx.putImageData(img, 0, 0);
 }
 function scanBlackWhite(sctx, cv){
-  // تصحيح إضاءة خفيف أولاً، ثم عتبة محلية متكيّفة: كل منطقة تُقاس على خلفيتها هي،
-  // فلا تمسح العتبةُ العامة خطوطَ الهيدر الفاتحة أعلى الصفحة، والحافة الناعمة تحفظ الخطوط الرمادية الخفيفة
-  scanIlluminationCorrect(sctx, cv, 0.5);
+  // تحويل أحادي نقي بلا أي تصحيح إضاءة قبلي وبلا متوسط مموّه للخلفية:
+  // التصحيح القبلي كان يقدّر الإضاءة بمتوسط تلوّثه الظلال الداكنة حول المستمسك
+  // (طاولة/خلفية فوق الحافة العليا)، فيرفع السطر الخفيف أعلى الصفحة حتى يكاد يطابق
+  // الورق، ثم يأتي تقدير الخلفية بالمتوسط المموّه فيهبط عند السطر نفسه فيُمسح تماماً.
+  // هنا تُقدَّر خلفية كل منطقة بأقصى رمادي فيها — مستوى الورق نفسه؛ فالخطوط والحروف
+  // أغمق من الورق دائماً ولا ترفع التقدير أبداً، والظلال حول المستمسك لا تخفضه عند
+  // الحافة. ويُقاس كل بكسل على فرقه عن ورق منطقته: فرق ≤7 ورقٌ فيبقى أبيض نقياً 255،
+  // وأي فرق أكبر يُغمَّق بمنحنى جذري سريع — سطر خفيف فرقه 15–20 درجة يخرج رمادياً
+  // داكناً واضحاً أينما كان موضعه، والسطر العلوي مثل أي سطر آخر تماماً.
   var img; try{ img = sctx.getImageData(0, 0, cv.width, cv.height); }catch(e){ return; }
   var w = cv.width, h = cv.height, d = img.data, n = w * h, gray = new Float32Array(n), j = 0, i;
   for(i=0;i<d.length;i+=4, j++) gray[j] = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
-  // خريطة خلفية محلية: نسخة مصغّرة مموّهة من الرمادي تُكبَّر من جديد لتقدير إضاءة كل منطقة
-  var gCv = document.createElement("canvas"); gCv.width = w; gCv.height = h;
-  var gCtx = gCv.getContext("2d", {willReadFrequently:true});
-  var gImg = gCtx.createImageData(w, h), gd = gImg.data;
-  for(i=0, j=0; i<d.length; i+=4, j++){ var gv0 = Math.max(0, Math.min(255, Math.round(gray[j]))); gd[i] = gv0; gd[i+1] = gv0; gd[i+2] = gv0; gd[i+3] = 255; }
-  gCtx.putImageData(gImg, 0, 0);
-  // شبكة خلفية ثابتة العرض (56 خلية) وتمويه متناسب معها — لا يتغيّران مع دقة اللوحة.
-  // عند الدقة الكاملة كانت الشبكة الأدقّ تتبع الخط الخفيف نفسه فيهبط العتبةُ عنده ويمسحه،
-  // أما الشبكة الثابتة فتبقى الخلفية ملساء فوق الخطوط الرفيعة فتبقى الخطوط ظاهرة كما في المعاينة
-  var bw2 = 56, bh2 = Math.max(8, Math.round(56 * h / w));
-  var sm = document.createElement("canvas"); sm.width = bw2; sm.height = bh2;
-  var smCtx = sm.getContext("2d", {willReadFrequently:true});
-  smCtx.drawImage(gCv, 0, 0, bw2, bh2);
-  try{ smCtx.filter = "blur(" + Math.max(3, Math.round(bw2 * 0.09)) + "px)"; smCtx.drawImage(sm, 0, 0); smCtx.filter = "none"; }catch(e){}
-  var bgCv = document.createElement("canvas"); bgCv.width = w; bgCv.height = h;
-  var bgCtx = bgCv.getContext("2d", {willReadFrequently:true});
-  bgCtx.imageSmoothingEnabled = true; bgCtx.imageSmoothingQuality = "high";
-  bgCtx.drawImage(sm, 0, 0, w, h);
-  var bgD = null;
-  try{ bgD = bgCtx.getImageData(0, 0, w, h).data; }catch(e){ bgD = null; }
-  j = 0;
-  for(i=0;i<d.length;i+=4, j++){
-    var gv = gray[j];
-    var local = bgD ? bgD[i] : 255;
-    // التحويل يُقاس على الفرق عن خلفية المنطقة نفسها (local - gv) لا على عتبة مطلقة:
-    // العتبة القديمة (‎87%‎ من الخلفية) كانت تترك الخط الخفيف الواقع فوقها رمادياً باهتاً
-    // بالكاد يُرى. الآن: فرق صغير (≤9) يعني ورقاً فيبقى أبيض نقياً 255 بلا أي تظليل رمادي
-    // للخلفية، وأي فرق أكبر يُغمَّق بمنحنى جذري سريع الاشتداد — خط خفيف فرقه 20–30 درجة
-    // عن الورق يخرج رمادياً داكناً واضحاً، والفرق الكبير يصل إلى الأسود الكامل.
-    var bwv;
-    if(gv <= 95){
-      bwv = 0; // داكن أصلاً (حبر/خط قوي) — يبقى أسود
-    } else {
-      var diff = local - gv;
-      if(diff <= 9) bwv = 255;
-      else {
-        var t = Math.min(1, (diff - 9) / 38);
-        bwv = Math.round(255 * (1 - Math.sqrt(t)));
-      }
-      // سقف حسب الدكنة المطلقة يُطبَّق دائماً: ما كان داكناً بذاته (منطقة مصمتة غامقة
-      // خلفيتها المحلية داكنة مثلها ففرقها صغير) لا يبيضّ ويبقى رمادياً داكناً ظاهراً
-      if(gv < 150) bwv = Math.min(bwv, Math.round((gv - 95) / 55 * 160));
+  // شبكة خلايا: أقصى رمادي في كل خلية = مستوى ورق تلك المنطقة
+  var cols = 36, rows = Math.max(8, Math.round(36 * h / w));
+  var cellW = w / cols, cellH = h / rows;
+  var cmax = new Float32Array(cols * rows);
+  for(var y=0; y<h; y++){
+    var ry = Math.min(rows - 1, Math.floor(y / cellH)), ro = ry * cols, xo = y * w;
+    for(var x=0; x<w; x++){
+      var cxi = Math.min(cols - 1, Math.floor(x / cellW)), gv0 = gray[xo + x];
+      if(gv0 > cmax[ro + cxi]) cmax[ro + cxi] = gv0;
     }
-    d[i] = bwv; d[i+1] = bwv; d[i+2] = bwv;
+  }
+  // تنعيم خفيف لقيم الخلايا (مزج 50% مع متوسط الجيران) حتى لا تظهر درجات عند حدود الخلايا
+  var cmaxS = new Float32Array(cols * rows);
+  for(var cy=0; cy<rows; cy++) for(var ccx=0; ccx<cols; ccx++){
+    var sum = 0, cnt = 0;
+    for(var ddy=-1; ddy<=1; ddy++) for(var ddx=-1; ddx<=1; ddx++){
+      var nx = ccx + ddx, ny = cy + ddy;
+      if(nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      sum += cmax[ny * cols + nx]; cnt++;
+    }
+    cmaxS[cy * cols + ccx] = cmax[cy * cols + ccx] * 0.5 + (sum / cnt) * 0.5;
+  }
+  // استيفاء ثنائي الخطية لمستوى الورق عند كل بكسل، ثم التحويل
+  j = 0;
+  for(var py=0; py<h; py++){
+    var fy = (py + 0.5) / cellH - 0.5, y0 = Math.floor(fy), ty = fy - y0;
+    var y0c = Math.max(0, Math.min(rows - 1, y0)), y1c = Math.max(0, Math.min(rows - 1, y0 + 1));
+    for(var px=0; px<w; px++, j++){
+      var fx = (px + 0.5) / cellW - 0.5, x0 = Math.floor(fx), tx = fx - x0;
+      var x0c = Math.max(0, Math.min(cols - 1, x0)), x1c = Math.max(0, Math.min(cols - 1, x0 + 1));
+      var topI = cmaxS[y0c * cols + x0c] * (1 - tx) + cmaxS[y0c * cols + x1c] * tx;
+      var botI = cmaxS[y1c * cols + x0c] * (1 - tx) + cmaxS[y1c * cols + x1c] * tx;
+      var local = topI * (1 - ty) + botI * ty;
+      var gv = gray[j], bwv, ii = j * 4;
+      if(gv <= 95){
+        bwv = 0; // داكن أصلاً (حبر/خط قوي) — يبقى أسود
+      } else {
+        var diff = local - gv;
+        if(diff <= 7) bwv = 255;
+        else {
+          var t = Math.min(1, (diff - 7) / 32);
+          bwv = Math.round(255 * (1 - Math.sqrt(t)));
+        }
+        // سقف حسب الدكنة المطلقة: ما كان داكناً بذاته (منطقة مصمتة غامقة فرقها عن
+        // خلفيتها صغير) لا يبيضّ ويبقى رمادياً داكناً ظاهراً
+        if(gv < 150) bwv = Math.min(bwv, Math.round((gv - 95) / 55 * 160));
+      }
+      d[ii] = bwv; d[ii+1] = bwv; d[ii+2] = bwv;
+    }
   }
   sctx.putImageData(img, 0, 0);
 }
@@ -2013,7 +2033,10 @@ function effSharpFor(adj){
    بالضبط ما رآه المستخدم في المعاينة. */
 var SCAN_WORK_MAX = 1150;
 function applyAdjPipeline(sctx, cv, adj){
-  if(adj.w && adj.w > 0) scanWhiten(sctx, cv, adj.w);
+  // في وضع الأبيض والأسود يُتخطّى التبييض: غاما التبييض تضغط فرق الخطوط الخفيفة عن
+  // الورق قبل التحويل فتُضعفها، وتطبيعُ الخلفية المحلية داخل scanBlackWhite
+  // يبيّض الورق وحده إلى 255 أصلاً
+  if(adj.w && adj.w > 0 && adj.mode !== "bw") scanWhiten(sctx, cv, adj.w);
   applyScanMode(sctx, cv, adj);
   var es = effSharpFor(adj);
   if(es > 0) scanUnsharp(sctx, cv, es/100);
@@ -2221,7 +2244,7 @@ function edFilterStr(){
   var base = "brightness(" + ((ed.adj.b/100) * (1 + (ed.adj.w || 0) * 0.003)) + ") contrast(" + (ed.adj.c/100) + ") saturate(" + (ed.adj.s/100) + ")";
   // معاينة تقريبية لوضع المسح — المعالجة الكاملة تُخبز في الناتج عند «تطبيق القص»
   var m = ed.adj.mode || "original";
-  if(m === "bw") return base + " grayscale(1) contrast(1.25)";
+  if(m === "bw") return base + " grayscale(1) contrast(1.05)";
   if(m === "shadow") return base + " brightness(1.14) contrast(1.04)";
   if(m === "enhance") return base + " brightness(1.05) contrast(1.14) saturate(1.08)";
   if(m === "sharpen") return base + " contrast(1.06)";
@@ -2230,13 +2253,15 @@ function edFilterStr(){
 function syncScanModeUI(){
   var m = ed.adj.mode || "original";
   document.querySelectorAll(".scan-mode").forEach(function(b){ b.classList.toggle("on", b.dataset.scan === m); });
-  // في وضع الأبيض والأسود: تظليل منطقة القص وإطارها بلون رمادي محايد بدل الأحمر —
-  // الأحمر الشفاف فوق المعاينة الرمادية كان يصبغ جسم الصورة بلون وردي باهت
-  // لا وجود له في الناتج النهائي، فتبدو المعاينة مختلفة عن التطبيق
+  // في وضع الأبيض والأسود: لا أي تظليل ملوّن فوق المعاينة إطلاقاً — تظليل منطقة
+  // القص يُلغى تماماً (شفاف بالكامل) وإطارها رمادي محايد، وفئة bw-on على المحرر
+  // تفرض الرمادي الخالص على الصورة نفسها، فلا يظهر أي لون وردي في المعاينة أبداً
   var isBw = (m === "bw");
   var poly = $("edPoly"), poly2 = $("edPoly2");
-  if(poly) poly.setAttribute("fill", isBw ? "rgba(90,90,90,.10)" : "rgba(192,39,45,.13)");
+  if(poly) poly.setAttribute("fill", isBw ? "rgba(0,0,0,0)" : "rgba(192,39,45,.13)");
   if(poly2) poly2.setAttribute("stroke", isBw ? "#4d4d4d" : "#c0272d");
+  var edEl = $("editor");
+  if(edEl) edEl.classList.toggle("bw-on", isBw);
 }
 function syncAdjUI(){
   $("adjB").value = ed.adj.b; $("adjC").value = ed.adj.c; $("adjS").value = ed.adj.s;
