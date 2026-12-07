@@ -773,7 +773,7 @@
         <button class="ed-btn ps-toggle" data-tool="erase" id="psToolErase">🧽 فرشاة مسح للأبيض</button>
         <button class="ed-btn ps-toggle" data-tool="restore" id="psToolRestore">↺ فرشاة استرجاع</button>
       </div>
-      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — يعمل على جهازك، وصورتك لا تُرفع لأي مكان.</div>
+      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — نموذج قصّ قوي (RMBG/MODNet عبر Transformers.js) يعمل على جهازك، وصورتك لا تُرفع لأي مكان.</div>
       <div class="ed-sliders">
         <label>حساسية الإزالة <span id="psTolVal">24</span><input type="range" id="psTol" min="6" max="70" value="24"></label>
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
@@ -4099,6 +4099,7 @@ async function openPhotoStudio(dataURL){
   // تجهيز نموذج فصل الشخص في الخلفية منذ الفتح، ثم إزالة الخلفية تلقائياً — لهذه الجلسة فقط
   // وكل صورة جديدة فرصة جديدة: فشل سابق (انقطع التحميل مثلاً) لا يمنع إعادة المحاولة
   if(typeof segState !== "undefined" && segState) segState.failed = false;
+  if(typeof matteState !== "undefined" && matteState) matteState.failed = false;
   warmSegModel();
   setTimeout(function(){ if(ps.open && ps.session === session) removeBgNow(true); }, 120);
 }
@@ -4237,12 +4238,16 @@ function refreshBgStatus(){
   var f = tot ? white/tot : 0;
   $("psStatus").textContent = f >= 0.97 ? "✓ الخلفية أبيض نقي #FFFFFF" : (f >= 0.5 ? "الخلفية بيضاء جزئياً" : "");
 }
-/* ---------- فصل الشخص بنموذج ذكاء اصطناعي يعمل على الجهاز نفسه ----------
-   MediaPipe Selfie Segmentation يُحمَّل من CDN عند أول استخدام فقط، وكل
-   المعالجة تجري داخل المتصفح على جهاز المستخدم: الصورة لا تُرفع لأي خادم
-   أبداً، وبعد أول تحميل يعمل النموذج حتى بدون اتصال. عند تعذّر التحميل أو
-   التشغيل (لا اتصال/حظر/مهلة) يُستخدَم تلقائياً محرّك الإزالة المحلي
-   القديم (bgRemovePure) كما كان تماماً. النتيجة دائماً: الصورة كاملة
+/* ---------- فصل الشخص بنماذج ذكاء اصطناعي تعمل على الجهاز نفسه ----------
+   ثلاث طبقات بالترتيب، وكلها معالجة محلية داخل المتصفح — الصورة لا تُرفع
+   لأي خادم أبداً (تُحمَّل ملفات النماذج فقط عند أول استخدام):
+   ١) نموذج قصّ (Matting) قوي عبر Transformers.js: ‏RMBG-1.4‎ ثم MODNet
+      احتياطاً داخل الطبقة نفسها — قناع ألفا أدقّ بكثير حول الشعر والكتفين،
+      فلا يبتلع رقع القماش الملتصقة بالكتف ولا يترك هالة ملوّنة.
+   ٢) MediaPipe Selfie Segmentation عند تعذّر الطبقة الأولى.
+   ٣) محرّك الإزالة المحلي (bgRemovePure) عند تعذّر النموذجين.
+   قناع أي نموذج يمرّ بتنظيف segComposite نفسه (أكبر مكوّن، ملء ثقوب،
+   إغلاق، تآكل حافة وفكّ تلوّث) قبل التركيب. النتيجة دائماً: الصورة كاملة
    بإطارها الأصلي على أبيض نقي #FFFFFF — بلا قصّ من أي جهة. */
 var SEG_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747";
 var segState = { inst:null, loadPromise:null, failed:false, busy:false, state:"idle", err:"" };
@@ -4251,6 +4256,9 @@ function setSegNote(txt){ var el = $("psSegNote"); if(el) el.textContent = txt; 
    سببه الحقيقي — فلا يُدّعى «لا اتصال» إلا إذا فشل تحميل الملفات نفسه */
 function segErrLabel(code){
   code = String(code || "");
+  if(code.indexOf("matte-load") === 0) return "تعذّر تحميل نموذج القصّ القوي أو مكتبته";
+  if(code.indexOf("matte-timeout") === 0) return "انتهت مهلة نموذج القصّ القوي";
+  if(code.indexOf("matte-bad") === 0) return "نموذج القصّ لم يميّز شخصاً واضحاً في هذه الصورة";
   if(code.indexOf("seg-load") === 0 || code.indexOf("Failed to fetch") >= 0 || code.indexOf("NetworkError") >= 0) return "تعذّر تحميل ملفات النموذج";
   if(code.indexOf("seg-timeout") === 0) return "انتهت مهلة تشغيل النموذج";
   if(code.indexOf("seg-bad-mask") === 0) return "النموذج لم يميّز شخصاً واضحاً في هذه الصورة";
@@ -4290,16 +4298,178 @@ function getSegmenter(){
     return inst;
   });
 }
+/* ---------- الطبقة الأولى: نموذج قصّ قوي (RMBG/MODNet) عبر Transformers.js ----------
+   تُحمَّل مكتبة Transformers.js وملفات النموذج من CDN عند أول استخدام فقط،
+   والاستدلال نفسه (ONNX/WASM بخيط واحد — لا يحتاج ترويسات COOP/COEP) يجري
+   داخل المتصفح على جهاز المستخدم: الصورة لا تغادر الجهاز أبداً. */
+var MATTE_CDN = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js";
+var matteState = { holder:null, promise:null, scriptPromise:null, failed:false, modelName:"" };
+/* UMD global is lowercase window.transformers */
+function matteGlobal(){
+  return window.transformers || null;
+}
+function showMatteState(state, errCode){
+  if(state === "loading") setSegNote("حالة نموذج فصل الشخص: جارٍ تحميل نموذج القصّ القوي (RMBG/MODNet) على جهازك…");
+  else if(state === "ready") setSegNote("حالة نموذج فصل الشخص: ✓ جاهز — نموذج القصّ القوي (" + (matteState.modelName || "RMBG/MODNet") + ") يعمل على جهازك عبر Transformers.js، وصورتك لا تُرفع لأي مكان.");
+  else if(state === "running") setSegNote("حالة نموذج فصل الشخص: نموذج القصّ القوي يعمل على صورتك الآن…");
+  else if(state === "error") setSegNote("حالة نموذج فصل الشخص: تعذّر نموذج القصّ القوي — " + segErrLabel(errCode) + ". تُجرَّب الطبقة التالية تلقائياً، وزر «إزالة الخلفية» يعيد المحاولة.");
+}
+function loadMatteScript(){
+  if(matteGlobal() && matteGlobal().pipeline) return Promise.resolve();
+  if(matteState.scriptPromise) return matteState.scriptPromise;
+  matteState.scriptPromise = new Promise(function(resolve, reject){
+    var done = false;
+    var to = setTimeout(function(){ if(!done){ done = true; reject(new Error("matte-load-timeout")); } }, 60000);
+    function ok(){
+      if(done) return; done = true; clearTimeout(to);
+      if(matteGlobal() && matteGlobal().pipeline) resolve();
+      else reject(new Error("matte-load-no-global"));
+    }
+    function bad(err){
+      if(done) return; done = true; clearTimeout(to);
+      reject(err && err.message ? err : new Error("matte-load-error"));
+    }
+    /* ملف CDN بصيغة ES module (ينتهي بـ export) — تحميله بوسم script عادي
+       يفشل بصمت ولا يُعرّف أي global، فالطريقة الوحيدة العاملة هي
+       الاستيراد الديناميكي، وفضاء الأسماء يُسنَد إلى window.transformers
+       بالأحرف الصغيرة كما تتوقّعه بقية الشيفرة */
+    import(MATTE_CDN).then(function(mod){
+      try{ window.transformers = mod; }catch(e){}
+      ok();
+    }, bad);
+  });
+  matteState.scriptPromise.then(null, function(){ matteState.scriptPromise = null; });
+  return matteState.scriptPromise;
+}
+function getMatteSegmenter(){
+  if(matteState.holder) return Promise.resolve(matteState.holder);
+  if(matteState.promise) return matteState.promise;
+  matteState.promise = loadMatteScript().then(function(){
+    var T = matteGlobal();
+    try{
+      if(T.env){
+        T.env.allowLocalModels = false;
+        T.env.useBrowserCache = true;
+        if(T.env.backends && T.env.backends.onnx && T.env.backends.onnx.wasm) T.env.backends.onnx.wasm.numThreads = 1;
+      }
+    }catch(e){}
+    /* RMBG-1.4 أولاً (قصّ مخصّص لإزالة الخلفية)، ثم MODNet بصيغتيه */
+    var attempts = [
+      ["background-removal", "briaai/RMBG-1.4"],
+      ["background-removal", "Xenova/modnet"],
+      ["image-segmentation", "Xenova/modnet"]
+    ];
+    function tryNext(idx){
+      if(idx >= attempts.length) throw new Error("matte-load-model");
+      return Promise.resolve(T.pipeline(attempts[idx][0], attempts[idx][1], { quantized:true })).then(function(pipe){
+        matteState.holder = { seg: pipe, kind: attempts[idx][0] };
+        matteState.modelName = attempts[idx][1];
+        return matteState.holder;
+      }, function(){ return tryNext(idx + 1); });
+    }
+    return tryNext(0);
+  });
+  matteState.promise.then(null, function(){ matteState.promise = null; });
+  return matteState.promise;
+}
+/* تحويل RawImage (مخرجات Transformers.js) إلى لوحة قناع: احتمال الشخص في
+   القناة الحمراء، والألفا 255 — بالصيغة نفسها التي يقرأها segComposite */
+function matteRawToMask(raw){
+  if(!raw || !raw.data || !raw.width || !raw.height) return null;
+  var w = raw.width, h = raw.height, data = raw.data, np = w * h;
+  var ch = raw.channels || Math.round(data.length / np);
+  if(ch !== 1 && ch !== 3 && ch !== 4) return null;
+  var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  var ctx = cv.getContext("2d");
+  var img = ctx.createImageData(w, h), d = img.data;
+  for(var i=0;i<np;i++){
+    var v, o;
+    if(ch === 4) v = data[i*4 + 3];            /* ناتج إزالة الخلفية: الشخص في قناة الألفا */
+    else if(ch === 1) v = data[i];            /* قناع تقسيم أحادي القناة */
+    else { o = i*3; v = Math.max(data[o], data[o+1], data[o+2]); }
+    var oo = i*4;
+    d[oo] = v; d[oo+1] = v; d[oo+2] = v; d[oo+3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return cv;
+}
+function matteOutputToMask(output){
+  if(!output) return null;
+  if(Object.prototype.toString.call(output) === "[object Array]"){
+    if(!output.length) return null;
+    if(output[0] && output[0].mask){
+      /* مخرجات تقسيم: نختار قناع المقدمة/الشخص، وإلا الأعلى احتمالاً */
+      var best = null, bestScore = -1;
+      for(var k=0;k<output.length;k++){
+        var o = output[k];
+        if(!o || !o.mask || !o.mask.data) continue;
+        var md = o.mask.data, s = 0, n2 = 0, step = Math.max(1, Math.floor(md.length / 2000));
+        for(var i=0;i<md.length;i+=step){ s += md[i]; n2++; }
+        var score = (n2 ? s / n2 : 0) + (/foreground|person|human/i.test(String(o.label || "")) ? 100000 : 0);
+        if(score > bestScore){ bestScore = score; best = o.mask; }
+      }
+      return best ? matteRawToMask(best) : null;
+    }
+    return matteRawToMask(output[0]);
+  }
+  return matteRawToMask(output);
+}
+function segmentWithMatteModel(srcCanvas, tol){
+  var loadTimer = null;
+  var loadP = Promise.race([
+    getMatteSegmenter(),
+    new Promise(function(_, rej){ loadTimer = setTimeout(function(){ rej(new Error("matte-load-timeout")); }, 150000); })
+  ]);
+  return loadP.then(function(holder){
+    if(loadTimer) clearTimeout(loadTimer);
+    return new Promise(function(resolve, reject){
+      var done = false;
+      var to = setTimeout(function(){ if(!done){ done = true; reject(new Error("matte-timeout")); } }, 90000);
+      function finish(out){ if(done) return; done = true; clearTimeout(to); if(out) resolve(out); else reject(new Error("matte-bad-output")); }
+      function fail(e){ if(done) return; done = true; clearTimeout(to); reject(e || new Error("matte-error")); }
+      var iw = srcCanvas.width, ih = srcCanvas.height;
+      var sc = Math.min(1, 1024 / Math.max(iw, ih));
+      var ic = document.createElement("canvas");
+      ic.width = Math.max(2, Math.round(iw * sc)); ic.height = Math.max(2, Math.round(ih * sc));
+      ic.getContext("2d").drawImage(srcCanvas, 0, 0, ic.width, ic.height);
+      var rawP;
+      try{ rawP = matteGlobal().RawImage.fromCanvas(ic); }
+      catch(e){ fail(e); return; }
+      Promise.resolve(rawP).then(function(raw){
+        var call;
+        try{ call = holder.seg(raw); }catch(e){ fail(e); return; }
+        Promise.resolve(call).then(function(output){
+          var maskCv = null;
+          try{ maskCv = matteOutputToMask(output); }catch(e){}
+          if(!maskCv){ finish(null); return; }
+          var out = null;
+          try{ out = segComposite(srcCanvas, maskCv, tol); }catch(e){}
+          finish(out);
+        }, fail);
+      }, fail);
+    });
+  });
+}
 function warmSegModel(){
-  if(segState.inst){ showSegState("ready"); return; }
-  if(segState.failed) return;
-  showSegState("loading");
-  getSegmenter().then(function(){
-    segState.failed = false;
-    showSegState("ready");
-  }, function(err){
-    segState.failed = true;
-    showSegState("error", err && err.message);
+  /* تجهيز الطبقة الأقوى أولاً في الخلفية؛ عند تعذّرها يُجهَّز MediaPipe */
+  if(matteState.holder){ showMatteState("ready"); return; }
+  showMatteState("loading");
+  getMatteSegmenter().then(function(){
+    matteState.failed = false;
+    showMatteState("ready");
+  }, function(){
+    matteState.failed = true;
+    showMatteState("error", "matte-load");
+    if(segState.inst){ showSegState("ready"); return; }
+    if(segState.failed) return;
+    showSegState("loading");
+    getSegmenter().then(function(){
+      segState.failed = false;
+      showSegState("ready");
+    }, function(err){
+      segState.failed = true;
+      showSegState("error", err && err.message);
+    });
   });
 }
 /* تركيب نتيجة النموذج: قناع الاحتمالية يُعايَر بعتبة من منزلق الحساسية مع
@@ -4564,38 +4734,53 @@ function segmentWithModel(srcCanvas, tol){
     });
   });
 }
+/* تطبيق نتيجة أي نموذج: الصورة تبقى بإطارها الكامل دائماً — لا تأطير
+   تلقائي ولا قصّ من أي جهة، والمستخدم يختار القياس فقط */
+function applySegResult(outCanvas, session, auto, label){
+  segState.busy = false;
+  if(!ps.open || ps.session !== session || !ps.work) return;
+  var ctx = ps.work.getContext("2d");
+  ctx.clearRect(0, 0, ps.work.width, ps.work.height);
+  ctx.drawImage(outCanvas, 0, 0);
+  ps.view = { cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 };
+  $("psStatus").textContent = "✓ أُزيلت بنموذج " + label + " — الخلفية أبيض نقي #FFFFFF";
+  if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
+  updatePsView();
+  requestAnimationFrame(function(){ layoutStudio(); });
+}
 function removeBgNow(auto){
   if(!ps.work || segState.busy) return;
   var session = ps.session;
   var tol = parseInt($("psTol").value, 10) || 24;
   segState.busy = true;
   pushUndo();
-  showSegState(segState.inst ? "running" : "loading");
-  $("psStatus").textContent = segState.inst ? "جارٍ فصل الشخص بالنموذج الذكي على جهازك…" : "جارٍ تجهيز نموذج فصل الشخص على جهازك…";
-  segmentWithModel(ps.work, tol).then(function(outCanvas){
-    segState.busy = false;
-    if(!ps.open || ps.session !== session || !ps.work) return;
-    var ctx = ps.work.getContext("2d");
-    ctx.clearRect(0, 0, ps.work.width, ps.work.height);
-    ctx.drawImage(outCanvas, 0, 0);
-    /* الصورة تبقى بإطارها الكامل دائماً: لا تأطير تلقائي ولا قصّ — المستخدم يختار القياس فقط */
-    ps.view = { cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 };
-    showSegState("ready");
-    $("psStatus").textContent = "✓ أُزيلت بنموذج فصل الشخص — الخلفية أبيض نقي #FFFFFF";
-    if(!auto) toast("تمت إزالة الخلفية بالنموذج الذكي — أبيض نقي #FFFFFF");
-    updatePsView();
-    requestAnimationFrame(function(){ layoutStudio(); });
-  }, function(err){
-    segState.busy = false;
-    if(!ps.open || ps.session !== session || !ps.work) return;
-    /* النموذج تعذّر هذه المرّة: يُعرَض سببه الحقيقي (لا «لا اتصال» جاهزة)،
-       والمحرّك المحلي يتولّى الإزالة — والفشل لا يلتصق بالجلسة: الصورة
-       التالية أو إعادة ضغط «إزالة الخلفية» تحاول النموذج من جديد */
-    var code = (err && err.message) || "";
-    if(code.indexOf("seg-load") === 0) segState.failed = true;
-    showSegState("error", code);
-    $("psStatus").textContent = "تعذّر النموذج (" + segErrLabel(code) + ") — جارٍ الإزالة بالوضع المحلي…";
-    runHeuristicBg(auto, session);
+  /* الطبقة الأولى: نموذج القصّ القوي (RMBG/MODNet) */
+  showMatteState(matteState.holder ? "running" : "loading");
+  $("psStatus").textContent = matteState.holder ? "جارٍ فصل الشخص بنموذج القصّ القوي على جهازك…" : "جارٍ تجهيز نموذج القصّ القوي على جهازك…";
+  segmentWithMatteModel(ps.work, tol).then(function(outCanvas){
+    showMatteState("ready");
+    applySegResult(outCanvas, session, auto, "القصّ القوي (" + (matteState.modelName || "RMBG/MODNet") + ")");
+  }, function(matteErr){
+    if(!ps.open || ps.session !== session || !ps.work){ segState.busy = false; return; }
+    /* الطبقة الثانية: MediaPipe — يُعرَض سبب تعذّر الطبقة الأولى الحقيقي */
+    var mcode = (matteErr && matteErr.message) || "";
+    matteState.failed = true;
+    showMatteState("error", mcode);
+    showSegState(segState.inst ? "running" : "loading");
+    $("psStatus").textContent = "تعذّر نموذج القصّ القوي (" + segErrLabel(mcode) + ") — جارٍ المحاولة بنموذج MediaPipe على جهازك…";
+    segmentWithModel(ps.work, tol).then(function(outCanvas2){
+      applySegResult(outCanvas2, session, auto, "فصل الشخص (MediaPipe)");
+    }, function(err){
+      segState.busy = false;
+      if(!ps.open || ps.session !== session || !ps.work) return;
+      /* الطبقة الثالثة: المحرّك المحلي — والفشل لا يلتصق بالجلسة: الصورة
+         التالية أو إعادة ضغط «إزالة الخلفية» تحاول النماذج من جديد */
+      var code = (err && err.message) || "";
+      if(code.indexOf("seg-load") === 0) segState.failed = true;
+      showSegState("error", code);
+      $("psStatus").textContent = "تعذّر النموذجان (" + segErrLabel(code) + ") — جارٍ الإزالة بالوضع المحلي…";
+      runHeuristicBg(auto, session);
+    });
   });
 }
 /* محرّك الإزالة المحلي (احتياطي عند غياب النموذج) — المنطق كما كان بلا تغيير */
