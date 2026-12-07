@@ -245,20 +245,6 @@
   .ed-stage{flex:1; display:flex; align-items:center; justify-content:center; padding:8px; min-height:0;}
   .ed-frame{position:relative; line-height:0; touch-action:none;}
   .ed-frame img{display:block; max-width:100%;}
-  .face-guide{position:absolute; inset:0; pointer-events:none; display:none; z-index:4;}
-  .face-guide.show{display:block;}
-  .face-guide .oval{
-    position:absolute; left:50%; top:44%; width:62%; height:62%;
-    transform:translate(-50%,-50%); border:2.5px dashed rgba(255,255,255,.9);
-    border-radius:50%; box-shadow:0 0 0 2px rgba(192,39,45,.55);
-  }
-  .face-guide .fv{position:absolute; top:0; bottom:0; left:50%; width:0; border-inline-start:1.5px dashed rgba(255,255,255,.75);}
-  .face-guide .fh{position:absolute; left:0; right:0; top:44%; height:0; border-top:1.5px dashed rgba(255,255,255,.75);}
-  .face-guide .flabel{
-    position:absolute; bottom:4px; left:50%; transform:translateX(-50%);
-    background:rgba(0,0,0,.65); color:#fff; font-size:11.5px; font-weight:700;
-    padding:3px 10px; border-radius:99px; white-space:nowrap; line-height:1.6;
-  }
   .ed-frame svg{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
   .handle{
     position:absolute; width:32px; height:32px; margin:-16px 0 0 -16px;
@@ -559,14 +545,11 @@
   </div>
 </header>
 
-<p class="privacy-line">🔒 خصوصيتك أولاً: هذا برنامجك الخاص على جهازك — صور مستمسكاتك لا تُرفع لأي خادم أبداً، والتحديد التلقائي للزوايا يعمل محلياً داخل متصفحك، والبرنامج يعمل كاملاً بدون إنترنت وبدون أي تفعيل أو اشتراك.</p>
 
-<p class="open-note">💡 إذا فتحت البرنامج من عارض ملفات (معاينة) والأزرار ما تستجيب، افتحه من بطاقته داخل Muse أو افتح الملف المنزّل بمتصفح Chrome — بعض عارضات الملفات تمنع تشغيل البرنامج.</p>
 
-<p class="open-note" id="noSaveNote" style="display:none;">وضع «بدون حفظ» مفعّل لهذه الجلسة: البرنامج يعمل كاملاً، لكن لا يُحفظ أي شيء على الجهاز، ويضيع العمل عند إغلاق الصفحة. عند فتح البرنامج من جديد سيظهر إشعار الخصوصية لتختار من جديد.</p>
 
 <div class="recover-bar" id="recoverBar">
-  <span>💾 يوجد عمل حُفظ تلقائياً على هذا الجهاز من جلسة سابقة (حُفظ بعد موافقتك على الحفظ).</span>
+  <span>💾 يوجد عمل محفوظ على هذا الجهاز.</span>
   <button class="btn small primary" id="btnRecover">استعادة العمل المحفوظ</button>
   <button class="btn small" id="btnDiscardSave">حذف الحفظ التلقائي</button>
 </div>
@@ -618,7 +601,6 @@
       <button class="btn" id="isFront">⬆ إحضار للأمام</button>
       <button class="btn ghost-red" id="isDelete">🗑 حذف العنصر</button>
     </div>
-    <p class="drawer-note" style="margin-top:12px;">«إعادة القص والتعديل» تفتح الصورة الأصلية كاملة في محرر القصّ: نقاط الزوايا الأربع، التحديد التلقائي الذكي المحلي، والإضاءة والتباين والتشبع والتبييض والحدّة — كل المعالجة داخل جهازك بدون أي رفع.</p>
   </div>
 </div>
 
@@ -656,32 +638,10 @@
       <button class="x-btn" data-close="helpOverlay">✕</button>
     </div>
     <div class="help-body">
-      <h3>١) أضف مستمسكك</h3>
-      <p>اختر قالباً جاهزاً بالمقاس الرسمي، أو اضغط «إضافة صورة» واختر صورة المستمسك المصوَّرة بالموبايل. يفتح محرر القصّ مباشرة.</p>
-      <h3>٢) التحديد التلقائي للزوايا</h3>
-      <p>المحرر يكتشف زوايا المستمسك الأربع تلقائياً بخوارزمية رؤية حاسوبية تعمل <b>محلياً داخل متصفحك</b> (تحليل حواف وسطوع الصورة وتركيب الشكل الرباعي). إذا لم تنجح المحاولة، اسحب النقاط المرقّمة ١–٤ يدوياً إلى زوايا المستمسك ثم اضغط «تطبيق القص» — وعند الضغط على أي نقطة يظهر فوق إصبعك <b>مكبّر كبير</b> فيه الصورة مكبّرة وخطّا تصويب عند موضع النقطة بالضبط حتى تضعها بدقة، ويختفي المكبّر فور ما ترفع إصبعك.</p>
-      <h3>٣) الخصوصية</h3>
-      <p>صور مستمسكاتك <b>لا تُرفع إلى أي خادم ولا تُرسل لأي جهة</b> — كل المعالجة تتم على جهازك، والبرنامج يعمل كاملاً بدون إنترنت.</p>
-      <h3>٤) الارتباط بـ Muse</h3>
-      <p>هذا البرنامج ملف مستقل يعمل وحده، ولا يستطيع الاتصال مباشرة بمحادثة Muse أو إرسال الصور إليها — لهذا السبب صُمم التحديد التلقائي ليعمل محلياً على جهازك. إذا أردت تعديل البرنامج أو إضافة ميزة جديدة، اطلب ذلك من Muse داخل المحادثة وسيطوّر لك نسخة جديدة. <a href="https://muse.ai" target="_blank" rel="noopener">فتح Muse لطلب تعديل</a></p>
-      <h3>٥) الطباعة بالمقاس الحقيقي</h3>
-      <p>صدّر PDF واطبعه، أو صدّر ملف Word ‏(.docx)‎ إذا كنت تفضّل التحرير في Word — تُبنى الصفحة بمقاس الورقة المختار من الإعدادات (A4 ‏210×297 مم هو الافتراضي، وتتوفر أيضاً A3 وA5 وA6 وB4 وB5 وLetter وLegal) وتُثبَّت كل صورة بموضعها ومقاسها بالمليمتر كما هي على الورقة، ويُبنى الملف كاملاً على جهازك بدون أي رفع. أو في الملف المنزّل على جهازك استخدم أمر طباعة المتصفح نفسه وستُجهَّز ورقة الطباعة تلقائياً بالمقاس الحقيقي. وتأكد من إعدادات الطابعة: المقياس 100% (الحجم الفعلي) وبدون «ملاءمة للصفحة»، حتى تخرج المستمسكات بمقاساتها الرسمية بالمليمتر. ملف HTML مستقل لا يستطيع التحكم بالطابعة مباشرة عبر USB أو الشبكة — الطريق المضمون للمقاس الدقيق هو ملف PDF المُصدَّر أو طباعة المتصفح بمقياس 100%.</p>
-      <h3>٦) صور المعاملات (خلفية بيضاء نقية — والقاط اختياري)</h3>
-      <p>من زر «صورة معاملة»: تُزال الخلفية محلياً وتُستبدل بلون الخلفية المختار — أبيض نقي ‎#FFFFFF‎ هو الافتراضي، وتتوفر ألوان جاهزة (رمادي وأزرق وأخضر وبيج ووردي فاتح) أو أي لون مخصص — ويمكنك تصحيح الحواف بفرشاة المسح وفرشاة الاسترجاع، وضبط حساسية الإزالة بالمنزلق. الإزالة المحلية تعطي أفضل نتيجة عندما تكون الخلفية الأصلية موحّدة اللون والإضاءة — وهي ليست بجودة خدمات الذكاء السحابية، لكنها تعمل بالكامل على جهازك بدون رفع أي صورة. منطقة الوجه محميّة برمجياً ولا تُبيَّض أبداً، ومع الخلفيات المزدحمة أو المزخرفة (ستائر وأثاث ونقوش) قد تبقى بقايا تحتاج تصحيحاً بالفرشاة؛ لأفضل نتيجة صوّر أمام جدار سادة فاتح اللون. وإذا أردت قاطاً فهو <b>اختياري ومطفأ افتراضياً</b> — فعّله من قسم «تلبيس الملابس» واختر أحد القوالب الجاهزة (أسود + قميص أبيض + رباط أحمر هو أولها، وتتوفر قوالب كحلية ورمادية وبنية وغيرها، مع أو بدون رباط، أو ألوان مخصصة بالكامل) وعدّل مقاسه وموضعه، ثم صدّر: «6 صور — 35×45 مم» أو «8 صور — 28×34 مم» أو «9 صور — 35×45 مم» كشبكة 3×3، بصيغة PNG بدقة 600dpi أو ضع النسخ على الورقة للطباعة.</p>
-      <h3>٧) الحفظ التلقائي</h3>
-      <p>بعد موافقتك على الحفظ في إشعار الخصوصية، يُحفظ عملك تلقائياً على هذا الجهاز أثناء الشغل (قاعدة بيانات المتصفح المحلية)، فإذا أُغلقت الصفحة بالخطأ ستجد شريطاً لاستعادة عملك عند فتحها من جديد. أما في وضع «بدون حفظ» فلا يوجد أي حفظ تلقائي ولا استعادة — يضيع العمل عند إغلاق الصفحة. زر «حذف الحفظ التلقائي» يمسح هذه النسخة نهائياً من الجهاز.</p>
-      <h3>٨) إذا الأزرار ما تستجيب (معاينة الملفات)</h3>
-      <p>إذا فتحت الملف المنزّل من داخل <b>عارض ملفات / معاينة</b>، فبعض العارضات تمنع تشغيل البرنامج فتبدو الأزرار وكأنها لا تعمل أبداً. الحل: افتح البرنامج من بطاقته داخل تطبيق Muse، أو افتح الملف المنزّل بمتصفح <b>Chrome</b> — عندها تشتغل كل الأزرار واللمس والسحب بشكل طبيعي.</p>
-      <h3>٩) الوضع الليلي</h3>
-      <p>الوضع الليلي موجود في «⚙ الإعدادات» فقط (قسم «المظهر — الوضع الليلي»): من هناك بدّل مظهر البرنامج إلى الداكن لراحة العين، واختيارك يُحفظ على جهازك فقط بعد موافقتك على الحفظ ليبقى مفعّلاً عند فتح البرنامج من جديد. ورقة A4 نفسها تبقى بيضاء دائماً حتى تبقى الطباعة بالمقاس والألوان الحقيقية.</p>
-      <h3>١٠) وجهَا الورقة والطباعة على الوجهين</h3>
-      <p>للورقة وجهان: «الوجه الأمامي» و«الوجه الخلفي» من أزرار أعلى الورقة (مع عدّاد عناصر كل وجه). عناصر الوجه الآخر تظهر <b>شبحية معكوسة أفقياً</b> كإطار محاذاة — كما تراها عند قلب الورقة — ويمكن إيقافها من خيار «إطار محاذاة الوجه الآخر». زر «إضافة وجهين» يضع قالب البطاقة على الوجهين بنفس الموضع. ومن لوحة أي عنصر: «نقل للوجه الآخر (معكوس للمحاذاة)» ينقله بعكس موضعه أفقياً. تصدير PDF ينتج صفحتين (أمامي ثم خلفي) عند وجود عناصر على الوجهين — اطبعه بقلبٍ على الحافة الطويلة.</p>
-      <h3>١١) القص اليدوي أو التلقائي عند الإضافة</h3>
-      <p>من «عند إضافة صورة» اختر «تحديد تلقائي للزوايا» (الافتراضي) أو «قص يدوي» فتفتح الصورة بنقاط افتراضية تحرّكها بنفسك دون أي كشف تلقائي. وداخل المحرر زر «وضع يدوي» يوقف التلقائي لهذه الصورة فقط. إعادة فتح مستمسك محفوظ تحترم زواياه المحفوظة ولا تستبدلها.</p>
-      <h3>١٢) شبكة ورق الصور R وملابس النساء والأطفال</h3>
-      <p>داخل «صورة معاملة» قسم «شبكة الطباعة على ورق صور R»: اختر ورق 4R أو 5R أو 6R أو 8R أو A4/A5 وعدّل عرض الصورة وارتفاعها والتباعد والهامش — تُحسب الأعمدة والصفوف والعدد الكلي حيّاً أمامك، وزر الوضع يبدّل ورقة العمل لمقاس R ويضع الشبكة بالمقاس الحقيقي. وتبويبات الملابس «رجال / نساء / أطفال» لكلٍّ منها قوالبها: النساء بدلة وبلوزة بأزرار بدون رباط، والأطفال بمقاسات أضيق للرقبة والرباط وزي مدرسي.</p>
-      <h3>١٣) الحفظ والخصوصية — إدارة بياناتك</h3>
-      <p>لا يُحفظ أي شيء على جهازك قبل موافقتك في إشعار الخصوصية عند أول فتح. بعد الموافقة تُحفظ الإعدادات والحفظ التلقائي <b>داخل متصفحك على جهازك فقط</b> (التخزين المحلي وقاعدة بيانات المتصفح) ولا تُرسل إلى أي خادم — وGitHub إن استُخدم يستضيف ملف البرنامج فقط. إذا اخترت «بدون حفظ» يعمل البرنامج كاملاً في ذاكرة الجلسة فقط. من هنا يمكنك إعادة ضبط الموافقة أو حذف كل البيانات المحفوظة نهائياً:</p>
+      <p>١) أضف صورة المستمسك — تُكتشف زواياه تلقائياً، أو اسحب النقاط ١–٤ بنفسك، ثم «تطبيق القص».</p>
+      <p>٢) «صورة معاملة»: الخلفية تصبح أبيض نقي ‎#FFFFFF‎ فقط، والصورة تبقى كاملة كما هي — اختر القياس فقط: 6 صور ‏35×45مم أو 8 صور ‏28×34مم أو 9 صور ‏(3×3).</p>
+      <p>٣) للطباعة بالمقاس الحقيقي: صدّر PDF واطبعه بمقياس 100%.</p>
+      <p>٤) كل الشغل على جهازك فقط — لا تُرفع أي صورة لأي مكان.</p>
       <p style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn small" id="btnResetConsent">إعادة إظهار إشعار الموافقة</button>
         <button class="btn small ghost-red" id="btnWipeData">🗑 حذف كل البيانات المحفوظة من المتصفح</button>
@@ -702,7 +662,6 @@
   </div>
   <div class="ed-stage"><div class="ed-frame" id="edFrame">
     <img id="edImg" alt="صورة المستمسك الجاري تحريرها">
-    <div class="face-guide" id="faceGuide"><div class="oval"></div><div class="fv"></div><div class="fh"></div><div class="flabel">دليل محاذاة يدوي: ضع الوجه داخل الشكل البيضاوي والعينين على الخط</div></div>
     <svg id="edSvg" preserveAspectRatio="none"><polygon id="edPoly" fill="rgba(192,39,45,.13)" stroke="#fff" stroke-width="2"/><polygon id="edPoly2" fill="none" stroke="#c0272d" stroke-width="1" stroke-dasharray="5 4"/></svg>
     <button class="handle" data-h="0">1</button>
     <button class="handle" data-h="1">2</button>
@@ -750,10 +709,6 @@
   #psCanvas{position:absolute; display:block;}
   #psBefore{position:absolute; display:none; pointer-events:none;}
   #psSuitCv{position:absolute; inset:0; pointer-events:none;}
-  .ps-guide{position:absolute; inset:0; pointer-events:none; z-index:3;}
-  .ps-guide .oval{position:absolute; left:50%; top:39.5%; width:54%; height:61%; transform:translate(-50%,-50%); border:2px dashed rgba(192,39,45,.65); border-radius:50%;}
-  .ps-guide .gl{position:absolute; left:6%; right:6%; top:8%; border-top:1.5px dashed rgba(46,125,50,.7);}
-  .ps-guide .gl span{position:absolute; top:-9px; inset-inline-start:0; font-size:10px; color:#2e7d32; background:rgba(255,255,255,.85); padding:0 5px; border-radius:6px; font-weight:700; line-height:1.5;}
   .ps-toggle.on{background:var(--red); border-color:var(--red); color:#fff;}
   .ps-colors{display:flex; gap:12px; flex-wrap:wrap; align-items:center;}
   .ps-colors label{font-size:13px; font-weight:700; color:#cfc9cf; display:inline-flex; align-items:center; gap:6px;}
@@ -775,7 +730,7 @@
 <div class="editor-overlay" id="photoStudio">
   <div class="ed-top">
     <button class="ed-btn" id="psCancel">✕ إغلاق</button>
-    <span class="title">صورة معاملة — خلفية بيضاء نقية (القاط اختياري)</span>
+    <span class="title">صورة معاملة — خلفية بيضاء ‎#FFFFFF‎</span>
     <span class="queue-note" id="psStatus" style="color:#ffd9db;"></span>
     <div class="spacer"></div>
     <button class="ed-btn" id="psUndo">↩ تراجع</button>
@@ -785,7 +740,6 @@
     <canvas id="psCanvas"></canvas>
     <img id="psBefore" alt="الصورة قبل إزالة الخلفية">
     <canvas id="psSuitCv"></canvas>
-    <div class="ps-guide"><div class="gl"><span>اترك فراغاً بسيطاً فوق الشعر</span></div><div class="oval"></div></div>
   </div></div>
   <div class="ed-controls">
     <div class="ed-row">
@@ -795,22 +749,8 @@
       <button class="ed-btn ps-toggle" id="psBeforeBtn">👁 قبل / بعد</button>
       <span class="ps-info" id="psInfo"></span>
     </div>
-    <div class="ps-sec" style="border-top:none; padding-top:2px;">
-      <div class="ps-sec-t">🎨 لون خلفية الصورة — الافتراضي أبيض نقي ‎#FFFFFF‎</div>
-      <div class="ed-row" id="psBgSwatches" style="gap:8px;">
-        <button class="ed-btn ps-toggle on" data-bg="#ffffff" style="min-height:40px;">⬜ أبيض نقي</button>
-        <button class="ed-btn ps-toggle" data-bg="#f2f2f2" style="min-height:40px;">رمادي فاتح</button>
-        <button class="ed-btn ps-toggle" data-bg="#dbeafe" style="min-height:40px;">أزرق فاتح</button>
-        <button class="ed-btn ps-toggle" data-bg="#e8f5e9" style="min-height:40px;">أخضر فاتح</button>
-        <button class="ed-btn ps-toggle" data-bg="#fdf2e3" style="min-height:40px;">بيج فاتح</button>
-        <button class="ed-btn ps-toggle" data-bg="#fce4ec" style="min-height:40px;">وردي فاتح</button>
-        <label style="color:#cfc9cf; font-size:13px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">لون مخصص <input type="color" id="psBgCustom" value="#ffffff" style="width:44px; height:36px; min-height:36px; border:1px solid #454046; border-radius:8px; background:#2a272b; padding:2px; cursor:pointer;"></label>
-        <span class="ps-info" id="psBgInfo">الخلفية الحالية: أبيض نقي #FFFFFF</span>
-      </div>
-      <p class="ps-note">اختر لوناً ليُستخدم بدل الأبيض في الخلفية المُزالة وفي فرشاة المسح وفي خلفية التصدير. «أبيض نقي» يبقى هو الافتراضي المطلوب لمعظم المعاملات الرسمية.</p>
-    </div>
     <div class="ps-sec">
-      <div class="ps-sec-t">① إزالة الخلفية — تصبح بلون الخلفية المختار (أبيض نقي ‎#FFFFFF‎ افتراضياً)</div>
+      <div class="ps-sec-t">① إزالة الخلفية — تصبح أبيض نقي ‎#FFFFFF‎ فقط، والصورة تبقى كاملة كما هي بدون أي قصّ</div>
       <div class="ed-row">
         <button class="ed-btn red" id="psRemoveBg">✦ إزالة الخلفية للأبيض النقي</button>
         <button class="ed-btn ps-toggle" data-tool="pan" id="psToolPan">✋ تحريك وتكبير</button>
@@ -822,12 +762,11 @@
         <label>حساسية الإزالة <span id="psTolVal">24</span><input type="range" id="psTol" min="6" max="70" value="24"></label>
         <label>تبييض الصورة <span id="psWhtVal">0%</span><input type="range" id="psWht" min="0" max="100" value="0"></label>
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
-        <label>تكبير / تصغير الصورة <span id="psZoomVal">100%</span><input type="range" id="psZoom" min="45" max="220" value="100"></label>
+        <label>تكبير / تصغير الصورة <span id="psZoomVal">100%</span><input type="range" id="psZoom" min="55" max="140" value="100"></label>
       </div>
-      <p class="ps-note">الإزالة تعمل محلياً على جهازك بدون رفع الصورة. منطقة الوجه محميّة ولا تُبيَّض أبداً. مع الخلفيات المزدحمة أو المزخرفة (ستائر، أثاث) قد تبقى بقايا لا تستطيع الإزالة المحلية حذفها بدقة خدمات الذكاء السحابية — صحّحها بفرشاة المسح، ولأفضل نتيجة صوّر أمام جدار سادة فاتح.</p>
     </div>
     <div class="ps-sec">
-      <div class="ps-sec-t">② تلبيس الملابس (اختياري — مطفأ افتراضياً؛ الصورة الافتراضية بخلفية بيضاء فقط بدون قاط)</div>
+      <div class="ps-sec-t">② تلبيس الملابس (اختياري — مطفأ)</div>
       <div class="ed-row cloth-tabs" id="psClothTabs" role="group" aria-label="نوع الملابس">
         <button class="ed-btn on" data-cloth="men" type="button">👔 رجال</button>
         <button class="ed-btn" data-cloth="women" type="button">👩 نساء</button>
@@ -924,7 +863,6 @@
   </div>
   <p class="drawer-sec-t">إضافة مستمسك إلى الورقة</p>
   <div class="drawer-actions" id="drawerActions"></div>
-  <p class="drawer-note">القوالب بالمقاسات الرسمية بالمليمتر، وإضافة صورة تفتح محرر القصّ مع التحديد التلقائي للزوايا — كل المعالجة محلية على جهازك.</p>
 </aside>
 
 <!-- ورقة الإعدادات (هاتف) -->
@@ -932,20 +870,20 @@
   <div class="sheet">
     <div class="grip"></div>
     <div class="sheet-head">
-      <div><h2>الإعدادات</h2><p>المظهر وحجم الورقة والهامش والمشروع والمساعدة</p></div>
+      <div><h2>الإعدادات</h2><p></p></div>
       <button class="x-btn" data-close="settingsOverlay">✕</button>
     </div>
     <div id="settingsTheme" style="margin-top:12px;">
       <div class="settings-sec" style="border-top:none; margin-top:0; padding-top:0;">
         <h3>🌙 المظهر — الوضع الليلي</h3>
-        <p>بدّل مظهر البرنامج إلى الداكن لراحة العين من هنا فقط. ورقة A4 تبقى بيضاء دائماً حتى تبقى الطباعة بالمقاس والألوان الحقيقية. يُحفظ اختيارك على جهازك فقط، ولا يُحفظ إلا بعد موافقتك على الحفظ.</p>
+        <p>مظهر داكن لراحة العين. الورقة تبقى بيضاء دائماً.</p>
         <button class="btn" id="themeToggle" aria-pressed="false">🌙 الوضع الليلي: مطفأ — اضغط للتفعيل</button>
       </div>
     </div>
     <div id="settingsBody"></div>
     <div class="settings-sec">
       <h3>🔒 الخصوصية والحفظ على الجهاز</h3>
-      <p>صور مستمسكاتك لا تُرفع لأي خادم أبداً، وكل المعالجة محلية داخل متصفحك. الحفظ (الإعدادات والحفظ التلقائي) يتم على جهازك فقط بعد موافقتك، ويمكنك إعادة ضبط الموافقة أو حذف كل البيانات المحفوظة من هنا أو من «مساعدة».</p>
+      <p>صورك لا تُرفع لأي مكان. الحفظ على جهازك فقط وبموافقتك.</p>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn small" id="setResetConsent">إعادة إظهار إشعار الموافقة</button>
         <button class="btn small ghost-red" id="setWipeData">🗑 حذف كل البيانات المحفوظة</button>
@@ -968,7 +906,6 @@
       <button class="btn" data-exp2="png">🖼 تصدير صورة PNG ‏(600dpi — أعلى دقة)</button>
       <button class="btn" data-exp2="html">📦 تنزيل نسخة البرنامج (ملف واحد)</button>
     </div>
-    <p class="drawer-note" style="margin-top:12px;">كل التصدير يُبنى على جهازك محلياً بدون رفع أي صورة. في ملف Word تُثبَّت كل صورة بموضعها ومقاسها بالمليمتر على صفحة بمقاس الورقة المختار.</p>
   </div>
 </div>
 
@@ -990,9 +927,8 @@
 <div class="consent-overlay" id="consentOverlay">
   <div class="consent-card">
     <h2>🔒 خصوصيتك وحفظ البيانات على جهازك</h2>
-    <p>صور مستمسكاتك وصورك الشخصية <b>لا تُرفع إلى أي خادم أبداً</b> — لا إلى GitHub ولا إلى أي جهة أخرى — وكل المعالجة تتم داخل متصفحك على جهازك. موقع GitHub (إن استُخدم لنشر البرنامج) يستضيف <b>ملف البرنامج نفسه فقط</b>، ولا تصله صورك أو بياناتك إطلاقاً.</p>
-    <p>لحفظ إعداداتك وعملك <b>على هذا الجهاز فقط</b> (اختيار الوضع الليلي، قوالبك المخصصة، إعدادات القاط، والحفظ التلقائي لمشروعك) نحتاج موافقتك أولاً. تُحفظ هذه البيانات داخل متصفحك على جهازك (التخزين المحلي وقاعدة بيانات المتصفح) ولا تغادره أبداً، ويمكنك حذفها كلها في أي وقت من «مساعدة ← الحفظ والخصوصية».</p>
-    <p>إذا اخترت <b>«بدون حفظ»</b> يعمل البرنامج كاملاً لهذه الجلسة، لكن لا يُحفظ أي شيء على الجهاز، ويضيع العمل عند إغلاق الصفحة.</p>
+    <p>صورك لا تُرفع لأي مكان — كل الشغل داخل جهازك. بموافقتك تُحفظ إعداداتك وعملك على هذا الجهاز فقط، ويمكنك حذفها متى شئت من «مساعدة».</p>
+    <p>«بدون حفظ»: يعمل البرنامج لهذه الجلسة فقط دون حفظ أي شيء.</p>
     <div class="consent-actions">
       <button class="btn primary" id="btnConsentYes">موافق — فعّل الحفظ على جهازي</button>
       <button class="btn" id="btnConsentNo">بدون حفظ</button>
@@ -1210,7 +1146,7 @@ function setSide(side){
   currentSide = side;
   if(selectedId){ var it = selected(); if(it && itemSide(it) !== side) selectedId = null; }
   syncSideBtns(); renderItems();
-  toast(side === "back" ? "أنت الآن على الوجه الخلفي — العناصر الشبحية هي الوجه الأمامي معكوساً للمحاذاة" : "أنت الآن على الوجه الأمامي");
+  toast(side === "back" ? "الوجه الخلفي" : "الوجه الأمامي");
 }
 $("sideFrontBtn").addEventListener("click", function(){ setSide("front"); });
 $("sideBackBtn").addEventListener("click", function(){ setSide("back"); });
@@ -1233,7 +1169,7 @@ function flipSelectedToOtherSide(){
   var dest = it.side;
   currentSide = dest;
   syncSideBtns(); renderItems();
-  toast("نُقل «" + it.name + "» إلى " + (dest === "back" ? "الوجه الخلفي" : "الوجه الأمامي") + " بموضع معكوس أفقياً لمحاذاة الوجهين");
+  toast("نُقل إلى " + (dest === "back" ? "الوجه الخلفي" : "الوجه الأمامي"));
 }
 
 function addItem(partial){
@@ -1495,14 +1431,12 @@ $("btnConsentYes").addEventListener("click", function(){
   saveCustom();
   if(window.saveSuitPrefs) saveSuitPrefs();
   if(window.__scheduleAutosave) window.__scheduleAutosave();
-  $("noSaveNote").style.display = "none";
   hideConsent();
   toast("تم تفعيل الحفظ على جهازك فقط — مستمسكاتك لا تُرفع لأي مكان أبداً");
 });
 $("btnConsentNo").addEventListener("click", function(){
   consentGranted = false;
   hideConsent();
-  $("noSaveNote").style.display = "block";
   toast("وضع «بدون حفظ»: البرنامج يعمل كاملاً لهذه الجلسة دون حفظ أي شيء على الجهاز");
 });
 $("btnResetConsent").addEventListener("click", function(){
@@ -1726,7 +1660,7 @@ function refineQuadEdges(quad, mag, w, h, cut){
   var cx = 0, cy = 0, i;
   for(i=0;i<4;i++){ cx += quad[i].x; cy += quad[i].y; }
   cx /= 4; cy /= 4;
-  var maxOut = Math.max(3, Math.round(Math.min(w, h) * 0.10));
+  var maxOut = Math.max(3, Math.round(Math.min(w, h) * 0.16));
   function sideScore(ax, ay, bx, by){
     var hit = 0, tot = 0, t, dx, dy;
     for(t=0;t<=20;t++){
@@ -1751,8 +1685,26 @@ function refineQuadEdges(quad, mag, w, h, cut){
       var sc = sideScore(a.x + nx*d, a.y + ny*d, b.x + nx*d, b.y + ny*d);
       if(sc > bestScore){ bestScore = sc; bestD = d; }
     }
-    if(bestD > 0 && bestScore >= base + 0.10 && bestScore >= 0.55) shifts.push({x:nx*bestD, y:ny*bestD});
-    else shifts.push({x:0, y:0});
+    if(!(bestD > 0 && bestScore >= base + 0.10 && bestScore >= 0.55)){
+      /* الحدّ الخارجي الحقيقي فوق شريط ملوّن: الضلع قد يقف عند الحدّ الداخلي القوي بين
+         الشريط الملوّن (أزرق مثلاً) وجسم البطاقة الأبيض، بينما الحدّ الخارجي بين الشريط
+         والخلفية أضعف سطوعاً فلا يفوز بالمقارنة السابقة. الحل: أبعد خطّ حواف قوي بما يكفي
+         (≥0.55 و≥80% من قوة الحدّ الحالي) بشرط أن يكون داخل الشريط بين الحدّين هادئاً
+         (نصف المسافة بلا خطّ موازٍ قوي) — عندها هو حدّ البطاقة الحقيقي فننتقل إليه */
+      bestD = 0;
+      for(var d2=3; d2<=maxOut; d2++){
+        var sc2 = sideScore(a.x + nx*d2, a.y + ny*d2, b.x + nx*d2, b.y + ny*d2);
+        if(sc2 < 0.55 || sc2 < base * 0.80) continue;
+        var mid = Math.max(1, Math.round(d2/2));
+        var scMid = sideScore(a.x + nx*mid, a.y + ny*mid, b.x + nx*mid, b.y + ny*mid);
+        if(scMid > sc2 - 0.12) continue; // خطّ موازٍ آخر في المنتصف — ليست شريطاً واحداً نظيفاً
+        bestD = d2; // نُبقي الأبعد المطابق — حدّ الشريط الخارجي
+      }
+      if(bestD > 0) shifts.push({x:nx*bestD, y:ny*bestD});
+      else shifts.push({x:0, y:0});
+      continue;
+    }
+    shifts.push({x:nx*bestD, y:ny*bestD});
   }
   return quad.map(function(p, idx){
     var sPrev = shifts[(idx+3)%4], sNext = shifts[idx];
@@ -1781,7 +1733,7 @@ function detectQuadFromGray(grayIn, w, h){
   // ٢) طريقة الحواف: المناطق المحاطة بخطوط حواف قوية — تلتقط البطاقة كاملة حتى لو كان شريطها العلوي ملوّناً
   if(maxMag > 0){
     // عتبة حاجز أخفض من عتبة التقييم: حتى الحواف الضعيفة نسبياً (شريط ملوّن قريب اللون من الخلفية) تمنع تسرّب فيض الخارج
-    var cut = maxMag * 0.11, dil = new Uint8Array(n);
+    var cut = maxMag * 0.075, dil = new Uint8Array(n);
     for(var y2=0;y2<h;y2++) for(var x2=0;x2<w;x2++){
       i = y2*w+x2;
       var e = mag[i] > cut || (x2>0 && mag[i-1] > cut) || (x2<w-1 && mag[i+1] > cut) || (y2>0 && mag[i-w] > cut) || (y2<h-1 && mag[i+w] > cut);
@@ -1822,27 +1774,65 @@ function detectQuadFromGray(grayIn, w, h){
   if(!cands.length) return null;
   // دعم الحواف: المستمسك الحقيقي تحده حواف قوية من جهاته الأربع؛ مستطيل منطقة الصورة في لقطة شاشة بلا حواف على جانبي الإطار
   if(maxMag > 0){
-    var cutS = maxMag * 0.20;
+    var cutS = maxMag * 0.14;
     cands = cands.filter(function(c){
       c.support = edgeSupport(c.quad, mag, w, h, cutS);
       c.score *= (0.25 + 0.75 * c.support * c.support);
-      return c.support >= 0.35;
+      return c.support >= 0.30;
     });
   }
   if(!cands.length) return null;
   cands.sort(function(a,b){ return b.score - a.score; });
   var best = cands[0];
-  // تفضيل الحدّ الخارجي عند الاحتواء: مرشّح أكبر يحوي الأفضل وملؤه ودعم حوافه جيدان = حدود المستمسك الحقيقية (شريط علوي ملوّن مثلاً)
+  // تفضيل الحدّ الخارجي عند الاحتواء: مرشّح أكبر يحوي الأفضل وملؤه ودعم حوافه مقبولان = حدود المستمسك
+  // الحقيقية كاملةً بشريطها العلوي الملوّن — جسم البطاقة الأبيض وحده مرشّح أصغر محتوىً داخله
   for(var k=1;k<cands.length;k++){
     var c = cands[k];
-    if(c.area > best.area*1.10 && c.fill >= 0.68 && (c.support === undefined || c.support >= 0.60) &&
-       c.minx <= best.minx+3 && c.miny <= best.miny+3 && c.maxx >= best.maxx-3 && c.maxy >= best.maxy-3){
+    if(c.area > best.area*1.05 && c.fill >= 0.60 && (c.support === undefined || c.support >= 0.45) &&
+       c.minx <= best.minx+6 && c.miny <= best.miny+6 && c.maxx >= best.maxx-6 && c.maxy >= best.maxy-6){
       best = c; break;
     }
   }
   // تنقيح أخير: دفع الأضلاع للخارج نحو حدود البطاقة الحقيقية (يمنع توقّف الضلع العلوي تحت الشريط الملوّن)
-  if(maxMag > 0) best.quad = refineQuadEdges(best.quad, mag, w, h, maxMag * 0.20);
+  if(maxMag > 0) best.quad = refineQuadEdges(best.quad, mag, w, h, maxMag * 0.14);
   return orderCorners(best.quad);
+}
+function detectQuadFromColorData(data, w, h){
+  // كشف لوني مكمّل: الشريط العلوي الملوّن (أزرق) قد يساوي الخلفيةَ سطوعاً في الرمادي فيبتلعه
+  // كشفُ السطوع أو يقف عنده، لكنه يختلف عنها لونياً اختلافاً واضحاً. نبني قناع «ليس خلفية»
+  // من مسافة اللون RGB عن عناقيد ألوان حدود الصورة، وأكبر مكوّن متصل فيه هو المستمسك كاملاً
+  // بشريطه الملوّن وجسمه معاً — ومن غلافه المحدّب نأخذ الرباعي
+  var step = Math.max(1, Math.floor((2*w + 2*h) / 900));
+  var offs = [], x, y;
+  for(x=0;x<w;x+=step){ offs.push(x*4); offs.push(((h-1)*w+x)*4); }
+  for(y=0;y<h;y+=step){ offs.push((y*w)*4); offs.push((y*w+w-1)*4); }
+  var clusters = [];
+  for(var s=0;s<offs.length;s++){
+    var o = offs[s], r = data[o], g = data[o+1], b = data[o+2], found = -1;
+    for(var c=0;c<clusters.length;c++){
+      var cl = clusters[c], dr = r-cl.r, dg = g-cl.g, db = b-cl.b;
+      if(dr*dr + dg*dg + db*db < 42*42){ found = c; break; }
+    }
+    if(found < 0){ if(clusters.length < 14) clusters.push({r:r, g:g, b:b, n:1}); }
+    else { var cc = clusters[found]; cc.n++; cc.r += (r-cc.r)/cc.n; cc.g += (g-cc.g)/cc.n; cc.b += (b-cc.b)/cc.n; }
+  }
+  if(!clusters.length) return null;
+  var n = w*h, mask = new Uint8Array(n), TH2 = 46*46;
+  for(var i=0;i<n;i++){
+    var oo = i*4, best = Infinity;
+    for(var c2=0;c2<clusters.length;c2++){
+      var cl2 = clusters[c2], dr2 = data[oo]-cl2.r, dg2 = data[oo+1]-cl2.g, db2 = data[oo+2]-cl2.b, d2 = dr2*dr2 + dg2*dg2 + db2*db2;
+      if(d2 < best) best = d2;
+    }
+    mask[i] = best > TH2 ? 1 : 0;
+  }
+  var cands = [];
+  quadsFromMask(mask, w, h, cands);
+  if(!cands.length) return null;
+  cands.sort(function(a,b){ return b.area - a.area; });
+  var top = cands[0];
+  if(top.fill < 0.55) return null;
+  return { quad: top.quad, area: top.area, minx: top.minx, miny: top.miny, maxx: top.maxx, maxy: top.maxy };
 }
 function solveLinear(A, b){
   var n = b.length, M = [], i, j, k;
@@ -1899,6 +1889,20 @@ function runAutoDetect(img){
     gray[j] = 0.299*data[i] + 0.587*data[i+1] + 0.114*data[i+2];
   }
   var quad = detectQuadFromGray(gray, w, h);
+  // الكشف اللوني المكمّل: إن وجد رباعياً أكبر يحوي نتيجة الرمادي ويمتد فوقها (شريط علوي
+  // ملوّن استُبعد من كشف السطوع) فهو حدود المستمسك الكاملة — نأخذه بدلاً من قصّ الشريط
+  var colorQ = null;
+  try{ colorQ = detectQuadFromColorData(data, w, h); }catch(e){ colorQ = null; }
+  if(colorQ){
+    if(!quad) return colorQ.quad.map(function(p){ return { x: p.x/w, y: p.y/h }; });
+    var gMinX = Infinity, gMinY = Infinity, gMaxX = -Infinity, gMaxY = -Infinity, gcx = 0, gcy = 0;
+    quad.forEach(function(p){ gMinX = Math.min(gMinX, p.x); gMinY = Math.min(gMinY, p.y); gMaxX = Math.max(gMaxX, p.x); gMaxY = Math.max(gMaxY, p.y); gcx += p.x/4; gcy += p.y/4; });
+    var gArea = (gMaxX-gMinX) * (gMaxY-gMinY), cArea = (colorQ.maxx-colorQ.minx) * (colorQ.maxy-colorQ.miny);
+    var containsCenter = gcx >= colorQ.minx-4 && gcx <= colorQ.maxx+4 && gcy >= colorQ.miny-4 && gcy <= colorQ.maxy+4;
+    if(containsCenter && cArea > gArea * 1.04 && colorQ.miny <= gMinY + 4){
+      return colorQ.quad.map(function(p){ return { x: p.x/w, y: p.y/h }; });
+    }
+  }
   if(!quad) return null;
   // التحقق: الشكل محدّب تقريباً وأضلاعه معقولة
   return quad.map(function(p){ return { x: p.x/w, y: p.y/h }; });
@@ -2041,8 +2045,7 @@ async function startEditor(dataURL, mode, savedCorners, savedAdj){
   edManual = false;
   ed.dataURL = dataURL;
   ed.adj = savedAdj ? Object.assign({sharp:0, w:0}, savedAdj) : {b:100,c:100,s:100,sharp:0,w:0};
-  var isPhoto = mode.tpl && (mode.tpl.id === "photo46" || mode.tpl.id === "photo6" || mode.tpl.id === "photo8" || (mode.tpl.name || "").indexOf("صورة شخصية") >= 0 || (mode.tpl.name || "").indexOf("صور") >= 0);
-  $("faceGuide").classList.toggle("show", !!isPhoto);
+  /* لا دليل بيضاوي ولا أي قناع دائري/بيضاوي في أي مكان — الصورة تبقى بإطارها الكامل كما هي */
   ed.corners = savedCorners ? savedCorners.map(function(p){ return {x:p.x,y:p.y}; }) : defaultCorners();
   ed.history = [];
   ed.img = await loadImgEl(dataURL);
@@ -2431,7 +2434,7 @@ async function exportPDF(){
   for(var i=1;i<=total;i++) xref += String(objPos[i]).padStart(10, "0") + " 00000 n \n";
   push(xref + "trailer\n<< /Size " + (total+1) + " /Root 1 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF");
   downloadBlob(new Blob(chunks, {type:"application/pdf"}), "mustamsakat-" + pageKey + ".pdf");
-  toast(np > 1 ? ("تم تنزيل PDF من صفحتين (الوجه الأمامي ثم الخلفي) بدقة " + pdfDpi + "dpi — اطبعه على الوجهين بمقياس 100% مع القلب على الحافة الطويلة") : ("تم تنزيل PDF بدقة " + pdfDpi + "dpi — اطبعه بمقياس 100%"));
+  toast("تم تنزيل PDF بدقة " + pdfDpi + "dpi — اطبعه بمقياس 100%");
 }
 async function exportPNG(){
   toast("جارٍ تجهيز صورة PNG بأعلى دقة (600dpi)…");
@@ -2497,7 +2500,7 @@ $("exportMenu").addEventListener("click", async function(e){
   else if(kind === "html"){
     var html = "<!doctype html>\n" + document.documentElement.outerHTML;
     downloadBlob(new Blob([html], {type:"text/html"}), "iraqi-documents-studio.html");
-    toast("تم تنزيل نسخة البرنامج — ملف واحد يعمل بدون إنترنت");
+    toast("تم تنزيل نسخة البرنامج");
   }
 });
 
@@ -2695,11 +2698,13 @@ function bgRefColor(data, w, h){
   return [r/n, g/n, b/n];
 }
 function bgBorderClusters(data, w, h){
-  // عناقيد ألوان الخلفية من بكسلات الحدود — الخلفية الحقيقية قد تكون جداراً وستارة وسقفاً معاً، لا لوناً واحداً
-  var step = Math.max(1, Math.floor((2*w + 2*h) / 900));
-  var offs = [], x, y;
-  for(x=0;x<w;x+=step){ offs.push(x*4); offs.push(((h-1)*w+x)*4); }
-  for(y=0;y<h;y+=step){ offs.push((y*w)*4); offs.push((y*w+w-1)*4); }
+  // ألوان الخلفية من الحدّ العلوي وربعَي الجانبين العلويين فقط — لا من الأسفل أبداً:
+  // جسم الشخص وأكتافه يلامسان الحدّ السفلي عادة، فلو أُخذ لونهما كـ«خلفية» لابتلع الفيضُ الجسمَ كله.
+  // وتُسقَط العناقيد النادرة (شعر يلامس الأعلى مثلاً) فلا تُحسب خلفية
+  var step = Math.max(1, Math.floor((w + h) / 450));
+  var offs = [], x, y, sideH = Math.floor(h * 0.30);
+  for(x=0;x<w;x+=step){ offs.push(x*4); }
+  for(y=0;y<sideH;y+=step){ offs.push((y*w)*4); offs.push((y*w+w-1)*4); }
   var clusters = [];
   for(var s=0;s<offs.length;s++){
     var o = offs[s], r = data[o], g = data[o+1], b = data[o+2], found = -1;
@@ -2710,8 +2715,12 @@ function bgBorderClusters(data, w, h){
     if(found < 0){ if(clusters.length < 14) clusters.push({r:r, g:g, b:b, n:1}); }
     else { var cc = clusters[found]; cc.n++; cc.r += (r-cc.r)/cc.n; cc.g += (g-cc.g)/cc.n; cc.b += (b-cc.b)/cc.n; }
   }
+  var minN = Math.max(3, Math.round(offs.length * 0.04));
+  var kept = clusters.filter(function(cl){ return cl.n >= minN; });
+  if(kept.length) clusters = kept;
   return clusters;
 }
+
 function bgClusterDist2(clusters, data, o){
   var r = data[o], g = data[o+1], b = data[o+2], best = Infinity;
   for(var c=0;c<clusters.length;c++){
@@ -2720,7 +2729,7 @@ function bgClusterDist2(clusters, data, o){
   }
   return best;
 }
-function bgRemovePure(data, w, h, tol, protect){
+function bgRemovePure(data, w, h, tol){
   var n = w*h;
   var clusters = bgBorderClusters(data, w, h);
   if(!clusters.length) clusters = [{r:255, g:255, b:255, n:1}];
@@ -2747,55 +2756,6 @@ function bgRemovePure(data, w, h, tol, protect){
     if(x<w-1) tryPush(i+1);
     if(y>0) tryPush(i-w);
     if(y<h-1) tryPush(i+w);
-  }
-  // نموذج ألوان للمقدمة من بكسلات مركزية واثقة، ثم تصنيف البكسلات المترددة بين النموذجين
-  // محافظٌ عمداً: لا يُصنَّف إلا بكسل ملاصق لقناع الخلفية (≤٣ بكسل) وأقرب بكثير للخلفية منه للمقدمة —
-  // فلا تستطيع هذه الخطوة أبداً التهام داخل الوجه أو الجسم مهما تشابه لون البشرة مع الجدار
-  var band = tolD2 * 2.2;
-  var stride = Math.max(1, Math.floor(Math.sqrt(n / 40000)));
-  var fgClusters = [];
-  for(y=Math.floor(h*0.06); y<Math.floor(h*0.97); y+=stride) for(x=Math.floor(w*0.12); x<Math.floor(w*0.88); x+=stride){
-    i = y*w+x;
-    if(mask[i] || distBgGuarded(i*4) <= band) continue;
-    var o = i*4, r = data[o], g = data[o+1], b = data[o+2], f = -1;
-    for(var c2=0;c2<fgClusters.length;c2++){
-      var fl = fgClusters[c2], dr = r-fl.r, dg = g-fl.g, db = b-fl.b;
-      if(dr*dr + dg*dg + db*db < 42*42){ f = c2; break; }
-    }
-    if(f < 0){ if(fgClusters.length < 10) fgClusters.push({r:r, g:g, b:b, n:1}); }
-    else { var fc = fgClusters[f]; fc.n++; fc.r += (r-fc.r)/fc.n; fc.g += (g-fc.g)/fc.n; fc.b += (b-fc.b)/fc.n; }
-  }
-  if(fgClusters.length){
-    // جوار القناع فقط: توسيع قناع الخلفية ٣ مرات (٨ اتجاهات) — التصنيف الثاني لا يتجاوز هذا الجوار أبداً
-    var near = mask, np2;
-    for(np2=0; np2<3; np2++){
-      var nxm = new Uint8Array(n);
-      for(var yy3=0; yy3<h; yy3++) for(var xx3=0; xx3<w; xx3++){
-        var ii3 = yy3*w+xx3, v3 = near[ii3];
-        if(!v3){
-          for(var oy3=-1; oy3<=1 && !v3; oy3++) for(var ox3=-1; ox3<=1; ox3++){
-            var ax3 = xx3+ox3, ay3 = yy3+oy3;
-            if(ax3 >= 0 && ax3 < w && ay3 >= 0 && ay3 < h && near[ay3*w+ax3]) v3 = 1;
-          }
-        }
-        nxm[ii3] = v3 ? 1 : 0;
-      }
-      near = nxm;
-    }
-    for(i=0;i<n;i++){
-      if(mask[i] || !near[i]) continue;
-      var db2 = distBgGuarded(i*4);
-      if(db2 <= band && db2 < bgClusterDist2(fgClusters, data, i*4) * 0.7) mask[i] = 1;
-    }
-  }
-  // حماية منطقة الوجه: لا تُزال ولا تُبيَّض أبداً مهما تشابه لونها مع الخلفية
-  if(protect && protect.rx > 0 && protect.ry > 0){
-    var px0 = Math.max(0, Math.floor(protect.cx - protect.rx)), px1 = Math.min(w-1, Math.ceil(protect.cx + protect.rx));
-    var py0 = Math.max(0, Math.floor(protect.cy - protect.ry)), py1 = Math.min(h-1, Math.ceil(protect.cy + protect.ry));
-    for(y=py0;y<=py1;y++) for(x=px0;x<=px1;x++){
-      var dx = (x - protect.cx) / protect.rx, dy = (y - protect.cy) / protect.ry;
-      if(dx*dx + dy*dy <= 1) mask[y*w+x] = 0;
-    }
   }
   // ملء الثقوب: أي «خلفية» محاطة بالمقدمة ولا تتصل بحدود الصورة هي جزيرة داخلية → تبقى مقدمة (يمنع تنقيط الوجه والشعر)
   var reach = new Uint8Array(n); sp = 0;
@@ -3030,23 +2990,16 @@ var ps = {
   view:{ cx:0.5, cy:0.45, hFrac:1.0, ox:0, oy:0, dispScale:1 },
   suitOn:false, suitTop:0.68, suitScale:1.08, clothTab:"men",
   suit:"#17181c", shirt:"#ffffff", tie:"#a41623", tieOn:true,
-  bgColor:"#ffffff",
   enhance:false, white:0, cut:true, undoStack:[], redoStack:[]
 };
-if(consentGranted){ try{
-  var savedSuit = JSON.parse(localStorage.getItem("iqstudio_suit") || "null");
-  if(savedSuit){
-    if(savedSuit.suit) ps.suit = savedSuit.suit;
-    if(savedSuit.shirt) ps.shirt = savedSuit.shirt;
-    if(savedSuit.tie) ps.tie = savedSuit.tie;
-    if(typeof savedSuit.tieOn === "boolean") ps.tieOn = savedSuit.tieOn;
-    if(savedSuit.top) ps.suitTop = savedSuit.top;
-    if(savedSuit.scale) ps.suitScale = savedSuit.scale;
-  }
-}catch(e){} }
+/* لا تُستعاد أي تفضيلات محفوظة قديمة للقاط أو التكبير أبداً: تفضيلات سابقة خاطئة
+   (قاط مفعّل، موضع/حجم قاط، تكبير 210%) كانت تفرض نفسها على كل صورة جديدة وتغطي الوجه.
+   لذلك تُحذف نسخة «iqstudio_suit» القديمة من الجهاز ولا يُقرأ منها شيء إطلاقاً —
+   كل صورة جديدة تبدأ دائماً: قاط مطفأ، تكبير 100%، ومواضع افتراضية آمنة. */
+try{ localStorage.removeItem("iqstudio_suit"); }catch(e){}
 function saveSuitPrefs(){
-  if(!consentGranted) return;
-  try{ localStorage.setItem("iqstudio_suit", JSON.stringify({ suit:ps.suit, shirt:ps.shirt, tie:ps.tie, tieOn:ps.tieOn, top:ps.suitTop, scale:ps.suitScale })); }catch(e){}
+  /* متعمّد: لا يُحفظ أي شيء — لا حالة القاط ولا موضعه ولا حجمه ولا التكبير،
+     حتى لا تتسرّب تفضيلات صورة سابقة إلى الصورة التالية أبداً */
 }
 
 $("btnPhotoStudio").addEventListener("click", function(){ $("psFile").click(); });
@@ -3068,7 +3021,16 @@ async function openPhotoStudio(dataURL){
   ps.work = document.createElement("canvas"); ps.work.width = W; ps.work.height = H;
   ps.work.getContext("2d").drawImage(ps.orig, 0, 0);
   var cv = $("psCanvas"); cv.width = W; cv.height = H;
-  ps.view = { cx:0.5, cy:0.45, hFrac:1.0, ox:0, oy:0, dispScale:1 };
+  /* إعادة ضبط قسرية عند كل صورة جديدة — تتجاهل أي حالة سابقة تماماً:
+     القاط مطفأ دائماً، موضعه وحجمه افتراضيان، والتكبير 100% والإطار كامل،
+     والمقاس الافتراضي «6 صور» والمستخدم هو من يغيّره بنفسه إن أراد */
+  ps.suitOn = false;
+  ps.suitTop = 0.68; ps.suitScale = 1.08;
+  ps.size = "6";
+  $("psSize6").classList.add("on"); $("psSize8").classList.remove("on");
+  var b9r = $("psSize9"); if(b9r) b9r.classList.remove("on");
+  $("psZoom").value = 100; $("psZoomVal").textContent = "100%";
+  ps.view = { cx:0.5, cy:0.5, hFrac:1.0, ox:0, oy:0, dispScale:1 };
   ps.undoStack = []; ps.redoStack = [];
   ps.enhance = false; $("psEnhance").classList.remove("on");
   ps.white = 0; $("psWht").value = 0; $("psWhtVal").textContent = "0%";
@@ -3130,11 +3092,6 @@ function drawSuitPreview(){
   if(!ps.suitOn) return;
   drawSuit(ctx, sc.width, sc.height, { top: ps.suitTop * sc.height, scale: ps.suitScale, suit: ps.suit, shirt: ps.shirt, tie: ps.tieOn ? ps.tie : null, type: ps.clothTab });
 }
-function hexToRgb(hex){
-  var n = parseInt(String(hex).replace("#",""), 16);
-  if(isNaN(n)) return {r:255,g:255,b:255};
-  return { r:(n>>16)&255, g:(n>>8)&255, b:n&255 };
-}
 function updatePsInfo(){
   if(!ps.work) return;
   var s6 = PHOTO_SPECS["6"], s8 = PHOTO_SPECS["8"], s9 = PHOTO_SPECS["9"];
@@ -3162,236 +3119,49 @@ function pushUndo(){
     ps.redoStack = [];
   }catch(e){}
 }
-/* تحليل صورة الشخص الظلّية من قناع الإزالة (mask: ١ = خلفية):
-   يتتبّع كتلة الجسم الرئيسية صفّاً صفّاً بسلسلة متداخلة أفقياً مع الصف السابق،
-   فيجد أعلى الرأس وعرضه ومركزه، والذقن عند أول تضيّق مستمر تحت أعرض نقطة (الرقبة) —
-   لا يتأثر بجزر منفصلة كالستائر لأنها لا تتداخل مع كتلة الجسم */
-function personProfile(mask, w, h){
-  var totalFg = 0, headTop = -1, y, x;
-  for(y=0;y<h;y++){
-    var base = y*w, longest = 0, run = 0;
-    for(x=0;x<w;x++){
-      if(!mask[base+x]){ totalFg++; run++; if(run>longest) longest=run; }
-      else run = 0;
-    }
-    if(headTop < 0 && longest > w*0.04) headTop = y;
-  }
-  if(headTop < 0 || totalFg < w*h*0.03 || totalFg > w*h*0.97) return null;
-  var prof = [], px0 = -1, px1 = -1, gap = 0, maxGap = Math.max(4, Math.round(h*0.012));
-  for(y=headTop;y<h;y++){
-    var b2 = y*w, runs = [], rs = -1;
-    for(x=0;x<=w;x++){
-      var fg = x<w && !mask[b2+x];
-      if(fg){ if(rs<0) rs = x; }
-      else if(rs>=0){ runs.push([rs, x-1]); rs = -1; }
-    }
-    var pick = null, rj;
-    if(px0 < 0){
-      for(rj=0;rj<runs.length;rj++) if(!pick || (runs[rj][1]-runs[rj][0]) > (pick[1]-pick[0])) pick = runs[rj];
-    } else {
-      var bestOv = -Infinity;
-      for(rj=0;rj<runs.length;rj++){
-        var ov = Math.min(runs[rj][1], px1) - Math.max(runs[rj][0], px0);
-        if(ov > bestOv){ bestOv = ov; pick = runs[rj]; }
-      }
-      if(bestOv < -w*0.06) pick = null;
-    }
-    if(pick){ prof.push({y:y, x0:pick[0], x1:pick[1], w:pick[1]-pick[0]+1}); px0 = pick[0]; px1 = pick[1]; gap = 0; }
-    else {
-      gap++;
-      if(gap > maxGap) break;
-      if(px0 >= 0) prof.push({y:y, x0:px0, x1:px1, w:px1-px0+1});
-    }
-  }
-  if(prof.length < h*0.05) return null;
-  var bodyH = prof[prof.length-1].y - headTop + 1;
-  var headZone = Math.max(10, Math.round(bodyH*0.34));
-  var headW = 0, cxSum = 0, cxN = 0, argMaxY = headTop, i;
-  for(i=0;i<prof.length && prof[i].y < headTop + headZone;i++){
-    if(prof[i].w > headW){ headW = prof[i].w; argMaxY = prof[i].y; }
-    cxSum += (prof[i].x0 + prof[i].x1)/2; cxN++;
-  }
-  if(headW < w*0.05 || headW > w*0.92) return null;
-  var chin = 0, need = Math.max(3, Math.round(headW*0.05)), below = 0, j;
-  for(j=0;j<prof.length;j++){
-    if(prof[j].y <= argMaxY) continue;
-    if(prof[j].w < headW*0.70){ below++; if(below >= need){ chin = prof[j].y - need + 1 - Math.round(headW*0.03); break; } }
-    else below = 0;
-  }
-  if(!chin) chin = Math.round(headTop + headW*1.30);
-  var headH = chin - headTop;
-  if(headH < headW*0.85 || headH > headW*1.75) chin = Math.round(headTop + headW*1.30);
-  return { headTop: headTop, chin: chin, headW: headW, cx: cxN ? cxSum/cxN : w/2, headH: chin - headTop };
-}
-/* حذف جزر المقدمة المنفصلة عن الشخص (بقايا ستائر وأثاث لم تتصل بالجسم) — تُبيَّض كخلفية */
-function cleanIslands(mask, data, w, h){
-  var n = w*h, seen = new Uint8Array(n), stack = new Int32Array(n), comps = [], s;
-  for(s=0;s<n;s++){
-    if(mask[s] || seen[s]) continue;
-    var sp = 0, count = 0;
-    stack[sp++] = s; seen[s] = 1;
-    while(sp>0){
-      var i = stack[--sp]; count++;
-      var x = i % w, y = (i / w)|0;
-      if(x>0 && !mask[i-1] && !seen[i-1]){ seen[i-1]=1; stack[sp++]=i-1; }
-      if(x<w-1 && !mask[i+1] && !seen[i+1]){ seen[i+1]=1; stack[sp++]=i+1; }
-      if(y>0 && !mask[i-w] && !seen[i-w]){ seen[i-w]=1; stack[sp++]=i-w; }
-      if(y<h-1 && !mask[i+w] && !seen[i+w]){ seen[i+w]=1; stack[sp++]=i+w; }
-    }
-    comps.push({ seed: s, count: count });
-  }
-  if(comps.length <= 1) return 0;
-  comps.sort(function(a,b){ return b.count - a.count; });
-  var largest = comps[0].count, keep = new Uint8Array(n), removed = 0;
-  comps.forEach(function(c){
-    if(c.count < largest*0.25) return;
-    var sp = 0; stack[sp++] = c.seed; keep[c.seed] = 1;
-    while(sp>0){
-      var i = stack[--sp];
-      var x = i % w, y = (i / w)|0;
-      if(x>0 && !mask[i-1] && !keep[i-1]){ keep[i-1]=1; stack[sp++]=i-1; }
-      if(x<w-1 && !mask[i+1] && !keep[i+1]){ keep[i+1]=1; stack[sp++]=i+1; }
-      if(y>0 && !mask[i-w] && !keep[i-w]){ keep[i-w]=1; stack[sp++]=i-w; }
-      if(y<h-1 && !mask[i+w] && !keep[i+w]){ keep[i+w]=1; stack[sp++]=i+w; }
-    }
-  });
-  for(var i2=0;i2<n;i2++){
-    if(!mask[i2] && !keep[i2]){
-      mask[i2] = 1;
-      var o = i2*4; data[o] = 255; data[o+1] = 255; data[o+2] = 255; data[o+3] = 255;
-      removed++;
-    }
-  }
-  return removed;
-}
-/* استرجاع قلب الوجه فقط داخل بيضاوي ضيّق محسوب من الرأس المكتشف فعلياً —
-   بديل الحماية الواسعة القديمة التي كانت تُبقي الخلفية حول الرأس كما هي */
-function restoreFaceCore(imgData, mask, w, h, geo){
-  var cx = geo.cx, cy = geo.headTop + geo.headH*0.50;
-  var rx = geo.headW*0.46, ry = geo.headH*0.54;
-  var x0 = Math.max(0, Math.floor(cx-rx)), x1 = Math.min(w-1, Math.ceil(cx+rx));
-  var y0 = Math.max(0, Math.floor(cy-ry)), y1 = Math.min(h-1, Math.ceil(cy+ry));
-  if(x1 <= x0 || y1 <= y0) return 0;
-  var src = ps.orig.getContext("2d").getImageData(x0, y0, x1-x0+1, y1-y0+1).data;
-  var sw = x1-x0+1, restored = 0;
-  for(var y=y0;y<=y1;y++) for(var x=x0;x<=x1;x++){
-    var dx = (x-cx)/rx, dy = (y-cy)/ry;
-    if(dx*dx + dy*dy > 1) continue;
-    var i = y*w + x;
-    if(mask[i]){
-      mask[i] = 0;
-      var so = ((y-y0)*sw + (x-x0))*4, oo = i*4;
-      imgData.data[oo] = src[so]; imgData.data[oo+1] = src[so+1]; imgData.data[oo+2] = src[so+2]; imgData.data[oo+3] = 255;
-      restored++;
-    }
-  }
-  return restored;
-}
-/* تأطير صورة معاملة قياسي من الرأس المكتشف: أعلى الرأس عند 9% من الإطار والذقن عند ~70%،
-   وعرض الرأس ≤ ~52% من عرض الإطار — وإذا كان الرأس كبيراً في المصدر يُصغَّر العرض
-   حتى خارج حدود الصورة (تُملأ الفراغات بالأبيض) بدل أن يملأ الرأس الإطار.
-   موضع القاط يُحسب من موضع الذقن الفعلي داخل الإطار فيأتي تحته دائماً */
-function frameFromHead(geo, w, h){
-  var ratio = specRatio();
-  // هامش أمان تحت الذقن المقدَّر: تقدير الذقن من التضيّق قد يأتي أعلى من الذقن الحقيقي قليلاً،
-  // فنتعامل مع ذقن أخفض بهامش 18% من عرض الرأس حتى لا يقترب القاط من الذقن الحقيقي أبداً
-  var chinU = Math.min(geo.chin + geo.headW * 0.18, geo.headTop + geo.headW * 1.55);
-  var visH = (chinU - geo.headTop) / 0.61;
-  visH = Math.max(visH, (geo.headW / 0.52) / ratio);
-  visH = Math.max(h * 0.45, Math.min(visH, h * 1.6)); // حدّ أمان سفلي: لا تكبير مفرط أبداً من تقدير رأس صغير خاطئ
-  var visTop = geo.headTop - visH * 0.09;
-  ps.view.hFrac = visH / h;
-  ps.view.cy = (visTop + visH/2) / h;
-  ps.view.cx = Math.max(0.05, Math.min(0.95, geo.cx / w));
-  var chinFrac = (chinU - visTop) / visH;
-  ps.suitTop = Math.max(0.60, Math.min(0.85, chinFrac + 0.02));
-  return true;
-}
 function removeBgNow(auto){
   if(!ps.work) return;
   pushUndo();
-  $("psStatus").textContent = "✦ جارٍ إزالة الخلفية إلى أبيض نقي #FFFFFF…";
+  $("psStatus").textContent = "جارٍ إزالة الخلفية…";
   setTimeout(function(){
     var W = ps.work.width, H = ps.work.height;
     var ctx = ps.work.getContext("2d", { willReadFrequently:true });
     var tol = parseInt($("psTol").value, 10) || 24;
-    // حماية موسّعة لقلب الوجه والرأس أثناء الفيض: لا تُزال هذه المنطقة أبداً مهما تشابه لونها مع الخلفية
-    var protect = { cx: W * 0.5, cy: H * 0.38, rx: W * 0.17, ry: H * 0.22 };
-    // لقطة ما قبل الإزالة: تُعاد الصورة كما هي إذا بدت أي محاولة غير آمنة (مقدمة شبه معدومة أو شبه كاملة)
     var snap = ctx.getImageData(0, 0, W, H);
     function attempt(tolVal){
       var imgData = ctx.createImageData(W, H);
       imgData.data.set(snap.data);
-      var res = bgRemovePure(imgData.data, W, H, tolVal, protect);
+      var res = bgRemovePure(imgData.data, W, H, tolVal);
       imgData.data.set(res.data);
-      var removedIslands = cleanIslands(res.mask, imgData.data, W, H);
-      var geo = personProfile(res.mask, W, H);
-      var restored = geo ? restoreFaceCore(imgData, res.mask, W, H, geo) : 0;
-      var fgFrac = 1 - (res.bgCount + removedIslands - restored) / (W * H);
-      return { imgData: imgData, mask: res.mask, geo: geo, removed: res.bgCount + removedIslands - restored, fgFrac: fgFrac };
+      return { imgData: imgData, removed: res.bgCount, fgFrac: 1 - res.bgCount / (W * H) };
     }
-    function sane(a){ return a.fgFrac >= 0.05 && a.fgFrac <= 0.95; }
+    /* إزالة بسيطة ومحافظة: فيض من حدود الصورة فقط، بلا أي قناع أو قصّ.
+       وإن تجاوزت الإزالة 65% من الصورة فهي غير آمنة — تُرفض وتبقى الصورة كما هي كاملة */
+    function sane(a){ return a.fgFrac >= 0.35; }
     var att = attempt(tol);
     if(!sane(att)){
-      // محاولة ثانية أهدأ بكثير قبل الاستسلام — الإزالة العدوانية هي التي كانت تمسح الوجه والجسم
       var att2 = attempt(Math.max(8, Math.round(tol * 0.5)));
       if(sane(att2)) att = att2;
       else {
         ctx.putImageData(snap, 0, 0);
-        $("psStatus").textContent = "⚠ لم تُزل الخلفية: الإزالة التلقائية بدت غير آمنة على هذه الصورة (كانت ستمسح أجزاء من الشخص)، فأُبقيت الصورة كما هي — قرّب حساسية الإزالة أو صحّح يدوياً بفرشاة المسح";
-        toast("أُبقيت الصورة كما هي — الإزالة التلقائية غير آمنة هنا");
+        $("psStatus").textContent = "⚠ لم تُزل الخلفية — أُبقيت الصورة كما هي";
+        toast("أُبقيت الصورة كما هي");
         updatePsView();
         return;
       }
     }
-    var imgData = att.imgData, geo = att.geo;
-    // لون الخلفية المختار (الافتراضي أبيض نقي): تلوين كل بكسلات الخلفية باللون المختار
-    var bgRgb = hexToRgb(ps.bgColor || "#ffffff");
-    if(bgRgb.r !== 255 || bgRgb.g !== 255 || bgRgb.b !== 255){
-      for(var bi = 0; bi < W * H; bi++){
-        if(att.mask[bi]){ var bo = bi * 4; imgData.data[bo] = bgRgb.r; imgData.data[bo+1] = bgRgb.g; imgData.data[bo+2] = bgRgb.b; imgData.data[bo+3] = 255; }
-      }
-    }
-    ctx.putImageData(imgData, 0, 0);
-    if(auto){
-      var framed = geo ? frameFromHead(geo, W, H) : false;
-      if(!framed){
-        ps.view.hFrac = 1.0; ps.view.cy = 0.45;
-        if(ps.suitTop < 0.80) ps.suitTop = 0.80; // حتى عند تعذّر الكشف: إطار كامل وقاط منخفض تحت الوجه
-      }
-      syncSuitUI();
-      var zv = Math.max(45, Math.min(220, Math.round(0.92 / ps.view.hFrac * 100)));
-      $("psZoom").value = zv; $("psZoomVal").textContent = zv + "%";
-    }
-    var pct = Math.round(att.removed / (W * H) * 100);
-    $("psStatus").textContent = "✓ صارت كل الخلفية حول الشخص بلون " + (ps.bgColor && ps.bgColor.toLowerCase() !== "#ffffff" ? ps.bgColor.toUpperCase() : "أبيض نقي #FFFFFF") + " (أُزيل " + pct + "% من الصورة) — صحّح أي بقايا صغيرة حول الشعر بالفرشاة إذا لزم";
+    ctx.putImageData(att.imgData, 0, 0);
+    /* الصورة تبقى بإطارها الكامل دائماً: لا تأطير تلقائي ولا قصّ — المستخدم يختار القياس فقط */
+    ps.view = { cx:0.5, cy:0.5, hFrac:1.0, ox:0, oy:0, dispScale:1 };
+    ps.suitOn = false;
+    syncSuitUI();
+    $("psZoom").value = 100; $("psZoomVal").textContent = "100%";
+    $("psStatus").textContent = "✓ الخلفية الآن أبيض نقي #FFFFFF";
     if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
     updatePsView();
   }, 40);
 }
 $("psRemoveBg").addEventListener("click", function(){ removeBgNow(false); });
-/* ---------- لون الخلفية: افتراضي أبيض نقي، ويُطبَّق على الإزالة والفرشاة والتصدير ---------- */
-function setBgColor(hex, silent){
-  ps.bgColor = hex;
-  var rgb = hexToRgb(hex);
-  var isWhite = rgb.r === 255 && rgb.g === 255 && rgb.b === 255;
-  document.querySelectorAll("#psBgSwatches [data-bg]").forEach(function(b){
-    b.classList.toggle("on", b.dataset.bg.toLowerCase() === hex.toLowerCase());
-  });
-  var cp = $("psBgCustom"); if(cp && cp.value.toLowerCase() !== hex.toLowerCase()) cp.value = hex;
-  var info = $("psBgInfo");
-  if(info) info.textContent = isWhite ? "الخلفية الحالية: أبيض نقي #FFFFFF" : ("الخلفية الحالية: " + hex.toUpperCase() + " — أعد «إزالة الخلفية» لتطبيقها على الصورة الحالية، وتُستخدم فوراً في الفرشاة والتصدير");
-  if(ps.work && !silent){
-    // إعادة تلوين الخلفية البيضاء الحالية فوراً دون إعادة الإزالة كاملة: كل بكسل أبيض نقي ملاصق للخلفية يُلوَّن
-    // (نكتفي بتنبيه المستخدم إن لم تكن الخلفية بيضاء بعد — التطبيق الكامل عند إعادة الإزالة)
-    toast(isWhite ? "لون الخلفية: أبيض نقي #FFFFFF" : ("لون الخلفية: " + hex.toUpperCase() + " — اضغط «إزالة الخلفية» لتطبيقه على الصورة"));
-  }
-  updatePsView();
-}
-document.querySelectorAll("#psBgSwatches [data-bg]").forEach(function(b){
-  b.addEventListener("click", function(){ setBgColor(b.dataset.bg, false); });
-});
-$("psBgCustom").addEventListener("input", function(){ setBgColor(this.value, false); });
 $("psTol").addEventListener("input", function(){ $("psTolVal").textContent = this.value; });
 $("psWht").addEventListener("input", function(){
   ps.white = parseInt(this.value, 10) || 0;
@@ -3411,9 +3181,11 @@ $("psToolErase").addEventListener("click", function(){ setPsTool("erase"); });
 $("psToolRestore").addEventListener("click", function(){ setPsTool("restore"); });
 $("psBrush").addEventListener("input", function(){ $("psBrushVal").textContent = this.value; });
 $("psZoom").addEventListener("input", function(){
-  $("psZoomVal").textContent = this.value + "%";
-  ps.view.hFrac = 0.92 * 100 / parseInt(this.value, 10);
-  ps.view.hFrac = Math.max(0.25, Math.min(1.6, ps.view.hFrac));
+  var zv2 = Math.max(55, Math.min(140, parseInt(this.value, 10) || 100));
+  $("psZoomVal").textContent = zv2 + "%";
+  ps.view.hFrac = 0.92 * 100 / zv2;
+  /* أرضية أمان: لا يقل ارتفاع الإطار المرئي عن 66% من الصورة مهما حرّك المستخدم المنزلق */
+  ps.view.hFrac = Math.max(0.66, Math.min(1.6, ps.view.hFrac));
   updatePsView();
 });
 var psDrag = null;
@@ -3429,7 +3201,7 @@ function paintAt(e){
   var ctx = ps.work.getContext("2d");
   ctx.save();
   ctx.beginPath(); ctx.arc(cxp, cyp, rad, 0, Math.PI * 2); ctx.clip();
-  if(ps.tool === "erase"){ ctx.fillStyle = ps.bgColor || "#ffffff"; ctx.fillRect(cxp - rad, cyp - rad, rad * 2, rad * 2); }
+  if(ps.tool === "erase"){ ctx.fillStyle = "#ffffff"; ctx.fillRect(cxp - rad, cyp - rad, rad * 2, rad * 2); }
   else if(ps.tool === "restore"){ ctx.drawImage(ps.orig, 0, 0); }
   ctx.restore();
   var dctx = $("psCanvas").getContext("2d");
@@ -3571,7 +3343,7 @@ function composePhoto(spec){
   cv.__effDpi = Math.round(outW / spec.w * 25.4);
   cv.__srcLimited = outW < targetW;
   var ctx = cv.getContext("2d");
-  ctx.fillStyle = ps.bgColor || "#ffffff"; ctx.fillRect(0, 0, outW, outH);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, outW, outH);
   ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   if(ps.enhance || ps.white){ try{ ctx.filter = "brightness(" + ((ps.enhance ? 1.06 : 1) * (1 + (ps.white || 0) * 0.0035)) + ") contrast(" + (ps.enhance ? 1.07 : 1) + ") saturate(" + (ps.enhance ? 1.05 : 1) + ")"; }catch(e){} }
@@ -3592,7 +3364,7 @@ function composeSheet9(spec){
   var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   cv.__effDpi = single.__effDpi; cv.__srcLimited = single.__srcLimited;
   var ctx = cv.getContext("2d");
-  ctx.fillStyle = ps.bgColor || "#ffffff"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
   for(var r = 0; r < 3; r++) for(var c = 0; c < 3; c++){
     var x = gap + c * (single.width + gap), y = gap + r * (single.height + gap);
     ctx.drawImage(single, x, y);
@@ -3654,7 +3426,7 @@ function placeCopies(kind){
     }
     renderItems();
     closePhotoStudio();
-    toast("وُضعت " + placed9 + " نسخة من «" + spec.name + "» كشبكة 3×3 في موضع خالٍ تماماً بالمقاس الحقيقي — جاهزة لتصدير PDF أو الطباعة");
+    toast("وُضعت " + placed9 + " نسخة بالمقاس الحقيقي");
     return;
   }
   // كل نسخة في موضع خالٍ فعلياً على نفس الوجه — وإن امتلأت الورقة نتوقف ونُعلن، ولا نضع أي نسخة فوق عنصر آخر أبداً
@@ -3672,7 +3444,7 @@ function placeCopies(kind){
   }
   renderItems();
   closePhotoStudio();
-  toast("وُضعت " + placed + " نسخة من «" + spec.name + "» على الورقة بالمقاس الحقيقي دون أي تداخل" + (placed < n ? " (توقّف عند " + placed + " من " + n + " لامتلاء المساحة الخالية)" : "") + " — جاهزة لتصدير PDF أو الطباعة");
+  toast("وُضعت " + placed + " نسخة بالمقاس الحقيقي" + (placed < n ? " (امتلأت المساحة)" : ""));
 }
 $("psPlace6").addEventListener("click", function(){ placeCopies("6"); });
 $("psPlace8").addEventListener("click", function(){ placeCopies("8"); });
@@ -3735,7 +3507,7 @@ $("psGridPlace").addEventListener("click", function(){
   }
   layoutPage(); renderItems();
   closePhotoStudio();
-  toast("وُضعت شبكة " + placed + " صورة (" + c.cols + "×" + c.rows + ") على ورقة " + c.paper.label + " بالمقاس الحقيقي — جاهزة لتصدير PDF أو الطباعة");
+  toast("وُضعت شبكة " + placed + " صورة بالمقاس الحقيقي");
 });
 updatePsGridInfo();
 </script>
@@ -3871,7 +3643,7 @@ async function exportWord(){
     }
     var zip = docxZip(buildDocxFiles(data, { w: ps.w, h: ps.h }));
     downloadBlob(new Blob([zip], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), "mustamsakat-" + pageKey + ".docx");
-    toast("تم تنزيل ملف Word — الصفحة بمقاس الورقة المختار والصور بمقاساتها ومواضعها الحقيقية بالمليمتر");
+    toast("تم تنزيل ملف Word بالمقاس الحقيقي");
   }catch(e){ toast("تعذّر تجهيز ملف Word على هذا الجهاز"); }
 }
 
@@ -3935,7 +3707,7 @@ async function exportWord(){
       else if(kind === "html"){
         var html = "<!doctype html>\n" + document.documentElement.outerHTML;
         downloadBlob(new Blob([html], { type: "text/html" }), "iraqi-documents-studio.html");
-        toast("تم تنزيل نسخة البرنامج — ملف واحد يعمل بدون إنترنت");
+        toast("تم تنزيل نسخة البرنامج");
       }
     });
   });
