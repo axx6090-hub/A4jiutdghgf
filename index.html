@@ -773,7 +773,7 @@
         <button class="ed-btn ps-toggle" data-tool="erase" id="psToolErase">🧽 فرشاة مسح للأبيض</button>
         <button class="ed-btn ps-toggle" data-tool="restore" id="psToolRestore">↺ فرشاة استرجاع</button>
       </div>
-      <div class="ps-note" id="psSegNote">فصل ذكي للشخص بنموذج يعمل على جهازك — صورتك لا تُرفع لأي مكان.</div>
+      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — يعمل على جهازك، وصورتك لا تُرفع لأي مكان.</div>
       <div class="ed-sliders">
         <label>حساسية الإزالة <span id="psTolVal">24</span><input type="range" id="psTol" min="6" max="70" value="24"></label>
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
@@ -4097,6 +4097,8 @@ async function openPhotoStudio(dataURL){
   $("psStatus").textContent = k < 1 ? "تم تقليل دقة العمل إلى 4000px لحماية ذاكرة الجهاز" : "";
   updatePsInfo();
   // تجهيز نموذج فصل الشخص في الخلفية منذ الفتح، ثم إزالة الخلفية تلقائياً — لهذه الجلسة فقط
+  // وكل صورة جديدة فرصة جديدة: فشل سابق (انقطع التحميل مثلاً) لا يمنع إعادة المحاولة
+  if(typeof segState !== "undefined" && segState) segState.failed = false;
   warmSegModel();
   setTimeout(function(){ if(ps.open && ps.session === session) removeBgNow(true); }, 120);
 }
@@ -4243,8 +4245,25 @@ function refreshBgStatus(){
    القديم (bgRemovePure) كما كان تماماً. النتيجة دائماً: الصورة كاملة
    بإطارها الأصلي على أبيض نقي #FFFFFF — بلا قصّ من أي جهة. */
 var SEG_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747";
-var segState = { inst:null, loadPromise:null, failed:false, busy:false };
+var segState = { inst:null, loadPromise:null, failed:false, busy:false, state:"idle", err:"" };
 function setSegNote(txt){ var el = $("psSegNote"); if(el) el.textContent = txt; }
+/* حالة النموذج تُعرَض للمستخدم كما هي فعلاً — يُحمَّل/جاهز/يعمل/تعذّر مع
+   سببه الحقيقي — فلا يُدّعى «لا اتصال» إلا إذا فشل تحميل الملفات نفسه */
+function segErrLabel(code){
+  code = String(code || "");
+  if(code.indexOf("seg-load") === 0 || code.indexOf("Failed to fetch") >= 0 || code.indexOf("NetworkError") >= 0) return "تعذّر تحميل ملفات النموذج";
+  if(code.indexOf("seg-timeout") === 0) return "انتهت مهلة تشغيل النموذج";
+  if(code.indexOf("seg-bad-mask") === 0) return "النموذج لم يميّز شخصاً واضحاً في هذه الصورة";
+  if(code.indexOf("WebGL") >= 0 || code.indexOf("webgl") >= 0) return "WebGL غير متاح على هذا الجهاز";
+  return "خطأ أثناء تشغيل النموذج";
+}
+function showSegState(state, errCode){
+  segState.state = state; segState.err = errCode || "";
+  if(state === "loading") setSegNote("حالة نموذج فصل الشخص: جارٍ التحميل على جهازك…");
+  else if(state === "ready") setSegNote("حالة نموذج فصل الشخص: ✓ جاهز — يعمل على جهازك، وصورتك لا تُرفع لأي مكان.");
+  else if(state === "running") setSegNote("حالة نموذج فصل الشخص: يعمل على صورتك الآن…");
+  else if(state === "error") setSegNote("حالة نموذج فصل الشخص: تعذّر التشغيل — " + segErrLabel(errCode) + ". تعمل الإزالة المحلية بدلاً منه، وزر «إزالة الخلفية» يعيد محاولة النموذج.");
+}
 function loadSegScript(){
   if(window.SelfieSegmentation) return Promise.resolve();
   if(segState.loadPromise) return segState.loadPromise;
@@ -4272,14 +4291,15 @@ function getSegmenter(){
   });
 }
 function warmSegModel(){
-  if(segState.inst){ setSegNote("فصل ذكي للشخص يعمل على جهازك — النموذج جاهز، وصورتك لا تُرفع لأي مكان."); return; }
+  if(segState.inst){ showSegState("ready"); return; }
   if(segState.failed) return;
-  setSegNote("فصل ذكي للشخص يعمل على جهازك — جارٍ تجهيز النموذج…");
+  showSegState("loading");
   getSegmenter().then(function(){
-    setSegNote("فصل ذكي للشخص يعمل على جهازك — النموذج جاهز، وصورتك لا تُرفع لأي مكان.");
-  }, function(){
+    segState.failed = false;
+    showSegState("ready");
+  }, function(err){
     segState.failed = true;
-    setSegNote("النموذج الذكي غير متاح الآن (لا اتصال) — تعمل الإزالة المحلية بدلاً منه.");
+    showSegState("error", err && err.message);
   });
 }
 /* تركيب نتيجة النموذج: قناع الاحتمالية يُعايَر بعتبة من منزلق الحساسية مع
@@ -4295,17 +4315,28 @@ function segComposite(srcCanvas, maskImg, tol){
   var md = mctx.getImageData(0, 0, mw, mh), px = md.data;
   var cutoff = 0.5 + (tol - 24) / 220;
   if(cutoff < 0.3) cutoff = 0.3; if(cutoff > 0.8) cutoff = 0.8;
-  var lo = cutoff - 0.22, hi = cutoff + 0.22, sum = 0;
+  /* إشارة القناع الحقيقية: نموذج MediaPipe يضع احتمال «الشخص» في القناة
+     الحمراء وحدها (الأخضر والأزرق صفر دائماً، والألفا ≈ مربّع القيمة) —
+     قراءتها كإضاءة رمادية (المجموع ÷ 765) مضروبةً بالألفا تسحقها إلى ما
+     دون عتبة القبول 0.02، فيُرفَض قناعٌ صحيح ويُستدعى الاحتياطي رغم أن
+     النموذج اشتغل ونجح. تُقرأ الإشارة من أعلى قناة لونية، وإن لم تصلح
+     (قناع أبيض إشارته في الألفا) تُقرأ من قناة الألفا نفسها */
+  var npix = px.length / 4, sumCh = 0, sumAl = 0, i2;
+  for(i2=0;i2<px.length;i2+=4){
+    sumCh += Math.max(px[i2], px[i2+1], px[i2+2]) / 255;
+    sumAl += px[i2+3] / 255;
+  }
+  var covCh = npix ? sumCh / npix : 0, covAl = npix ? sumAl / npix : 0;
+  var useAlpha = !(covCh >= 0.02 && covCh <= 0.985) && covAl >= 0.02 && covAl <= 0.985;
+  var coverage = useAlpha ? covAl : covCh;
+  if(coverage < 0.02 || coverage > 0.985) return null;
+  var lo = cutoff - 0.22, hi = cutoff + 0.22;
   for(var i=0;i<px.length;i+=4){
-    var lum = (px[i] + px[i+1] + px[i+2]) / 765;
-    var score = lum * (px[i+3] / 255);
-    sum += score;
+    var score = useAlpha ? px[i+3] / 255 : Math.max(px[i], px[i+1], px[i+2]) / 255;
     var a = (score - lo) / (hi - lo);
     a = a < 0 ? 0 : (a > 1 ? 1 : a);
     px[i] = 255; px[i+1] = 255; px[i+2] = 255; px[i+3] = Math.round(a * 255);
   }
-  var coverage = px.length ? sum / (px.length / 4) : 0;
-  if(coverage < 0.02 || coverage > 0.985) return null;
   mctx.putImageData(md, 0, 0);
   var person = document.createElement("canvas"); person.width = W; person.height = H;
   var pctx = person.getContext("2d");
@@ -4349,6 +4380,7 @@ function removeBgNow(auto){
   var tol = parseInt($("psTol").value, 10) || 24;
   segState.busy = true;
   pushUndo();
+  showSegState(segState.inst ? "running" : "loading");
   $("psStatus").textContent = segState.inst ? "جارٍ فصل الشخص بالنموذج الذكي على جهازك…" : "جارٍ تجهيز نموذج فصل الشخص على جهازك…";
   segmentWithModel(ps.work, tol).then(function(outCanvas){
     segState.busy = false;
@@ -4358,18 +4390,21 @@ function removeBgNow(auto){
     ctx.drawImage(outCanvas, 0, 0);
     /* الصورة تبقى بإطارها الكامل دائماً: لا تأطير تلقائي ولا قصّ — المستخدم يختار القياس فقط */
     ps.view = { cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 };
-    setSegNote("فصل ذكي للشخص يعمل على جهازك — النموذج جاهز، وصورتك لا تُرفع لأي مكان.");
-    $("psStatus").textContent = "✓ الخلفية أبيض نقي #FFFFFF";
+    showSegState("ready");
+    $("psStatus").textContent = "✓ أُزيلت بنموذج فصل الشخص — الخلفية أبيض نقي #FFFFFF";
     if(!auto) toast("تمت إزالة الخلفية بالنموذج الذكي — أبيض نقي #FFFFFF");
     updatePsView();
     requestAnimationFrame(function(){ layoutStudio(); });
-  }, function(){
+  }, function(err){
     segState.busy = false;
     if(!ps.open || ps.session !== session || !ps.work) return;
-    /* النموذج غير متاح: المحرّك المحلي القديم يتولّى الإزالة كما كان */
-    segState.failed = true;
-    setSegNote("النموذج الذكي غير متاح الآن (لا اتصال) — تعمل الإزالة المحلية بدلاً منه.");
-    $("psStatus").textContent = "جارٍ الإزالة بالوضع المحلي…";
+    /* النموذج تعذّر هذه المرّة: يُعرَض سببه الحقيقي (لا «لا اتصال» جاهزة)،
+       والمحرّك المحلي يتولّى الإزالة — والفشل لا يلتصق بالجلسة: الصورة
+       التالية أو إعادة ضغط «إزالة الخلفية» تحاول النموذج من جديد */
+    var code = (err && err.message) || "";
+    if(code.indexOf("seg-load") === 0) segState.failed = true;
+    showSegState("error", code);
+    $("psStatus").textContent = "تعذّر النموذج (" + segErrLabel(code) + ") — جارٍ الإزالة بالوضع المحلي…";
     runHeuristicBg(auto, session);
   });
 }
