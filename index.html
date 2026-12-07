@@ -773,7 +773,7 @@
         <button class="ed-btn ps-toggle" data-tool="erase" id="psToolErase">🧽 فرشاة مسح للأبيض</button>
         <button class="ed-btn ps-toggle" data-tool="restore" id="psToolRestore">↺ فرشاة استرجاع</button>
       </div>
-      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — نموذج قصّ قوي (RMBG/MODNet عبر Transformers.js) يعمل على جهازك، وصورتك لا تُرفع لأي مكان.</div>
+      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — نموذج قصّ قوي (MODNet أولاً ثم RMBG عبر Transformers.js) يعمل على جهازك، وصورتك لا تُرفع لأي مكان.</div>
       <div class="ed-sliders">
         <label>حساسية الإزالة <span id="psTolVal">24</span><input type="range" id="psTol" min="6" max="70" value="24"></label>
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
@@ -4241,8 +4241,8 @@ function refreshBgStatus(){
 /* ---------- فصل الشخص بنماذج ذكاء اصطناعي تعمل على الجهاز نفسه ----------
    ثلاث طبقات بالترتيب، وكلها معالجة محلية داخل المتصفح — الصورة لا تُرفع
    لأي خادم أبداً (تُحمَّل ملفات النماذج فقط عند أول استخدام):
-   ١) نموذج قصّ (Matting) قوي عبر Transformers.js: ‏RMBG-1.4‎ ثم MODNet
-      احتياطاً داخل الطبقة نفسها — قناع ألفا أدقّ بكثير حول الشعر والكتفين،
+   ١) نموذج قصّ (Matting) قوي عبر Transformers.js: ‏MODNet‎ أولاً ثم
+      RMBG-1.4 احتياطاً داخل الطبقة نفسها — قناع ألفا أدقّ بكثير حول الشعر والكتفين،
       فلا يبتلع رقع القماش الملتصقة بالكتف ولا يترك هالة ملوّنة.
    ٢) MediaPipe Selfie Segmentation عند تعذّر الطبقة الأولى.
    ٣) محرّك الإزالة المحلي (bgRemovePure) عند تعذّر النموذجين.
@@ -4256,13 +4256,20 @@ function setSegNote(txt){ var el = $("psSegNote"); if(el) el.textContent = txt; 
    سببه الحقيقي — فلا يُدّعى «لا اتصال» إلا إذا فشل تحميل الملفات نفسه */
 function segErrLabel(code){
   code = String(code || "");
-  if(code.indexOf("matte-load") === 0) return "تعذّر تحميل نموذج القصّ القوي أو مكتبته";
+  if(code.indexOf("matte-load") === 0){
+    /* السبب الحقيقي يُعرَض كما هو بعد البادئة — لا رسالة عامة تخفيه أبداً:
+       اسم النموذج الذي فشل ورسالة خطئه الفعلية من المكتبة/الشبكة */
+    var md = code.replace(/^matte-load-model:?\s*/, "").replace(/^matte-load:?\s*/, "");
+    if(md && md !== code) return "تعذّر تحميل نموذج القصّ القوي — السبب الحقيقي: " + md.slice(0, 260);
+    return "تعذّر تحميل نموذج القصّ القوي أو مكتبته";
+  }
   if(code.indexOf("matte-timeout") === 0) return "انتهت مهلة نموذج القصّ القوي";
   if(code.indexOf("matte-bad") === 0) return "نموذج القصّ لم يميّز شخصاً واضحاً في هذه الصورة";
   if(code.indexOf("seg-load") === 0 || code.indexOf("Failed to fetch") >= 0 || code.indexOf("NetworkError") >= 0) return "تعذّر تحميل ملفات النموذج";
   if(code.indexOf("seg-timeout") === 0) return "انتهت مهلة تشغيل النموذج";
   if(code.indexOf("seg-bad-mask") === 0) return "النموذج لم يميّز شخصاً واضحاً في هذه الصورة";
   if(code.indexOf("WebGL") >= 0 || code.indexOf("webgl") >= 0) return "WebGL غير متاح على هذا الجهاز";
+  if(code) return "خطأ أثناء تشغيل النموذج — السبب الحقيقي: " + code.slice(0, 200);
   return "خطأ أثناء تشغيل النموذج";
 }
 function showSegState(state, errCode){
@@ -4298,19 +4305,23 @@ function getSegmenter(){
     return inst;
   });
 }
-/* ---------- الطبقة الأولى: نموذج قصّ قوي (RMBG/MODNet) عبر Transformers.js ----------
+/* ---------- الطبقة الأولى: نموذج قصّ قوي (MODNet ثم RMBG) عبر Transformers.js ----------
    تُحمَّل مكتبة Transformers.js وملفات النموذج من CDN عند أول استخدام فقط،
    والاستدلال نفسه (ONNX/WASM بخيط واحد — لا يحتاج ترويسات COOP/COEP) يجري
    داخل المتصفح على جهاز المستخدم: الصورة لا تغادر الجهاز أبداً. */
 var MATTE_CDN = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js";
-var matteState = { holder:null, promise:null, scriptPromise:null, failed:false, modelName:"" };
+/* ملفات WASM لمحرّك ONNX تسكن مجلد dist نفسه على CDN — تُثبَّت صراحةً في
+   env أدناه فلا يعتمد التحميل على تخمين المسار من عنوان الصفحة (داخل إطار
+   التطبيق المضمّن يفشل التخمين فيتعذّر إنشاء جلسة ONNX رغم نجاح كل تنزيل) */
+var MATTE_DIST = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/";
+var matteState = { holder:null, promise:null, scriptPromise:null, failed:false, modelName:"", lastError:"" };
 /* UMD global is lowercase window.transformers */
 function matteGlobal(){
   return window.transformers || null;
 }
 function showMatteState(state, errCode){
-  if(state === "loading") setSegNote("حالة نموذج فصل الشخص: جارٍ تحميل نموذج القصّ القوي (RMBG/MODNet) على جهازك…");
-  else if(state === "ready") setSegNote("حالة نموذج فصل الشخص: ✓ جاهز — نموذج القصّ القوي (" + (matteState.modelName || "RMBG/MODNet") + ") يعمل على جهازك عبر Transformers.js، وصورتك لا تُرفع لأي مكان.");
+  if(state === "loading") setSegNote("حالة نموذج فصل الشخص: جارٍ تحميل نموذج القصّ القوي (MODNet أولاً ثم RMBG) على جهازك…");
+  else if(state === "ready") setSegNote("حالة نموذج فصل الشخص: ✓ جاهز — نموذج القصّ القوي (" + (matteState.modelName || "MODNet") + ") يعمل على جهازك عبر Transformers.js، وصورتك لا تُرفع لأي مكان.");
   else if(state === "running") setSegNote("حالة نموذج فصل الشخص: نموذج القصّ القوي يعمل على صورتك الآن…");
   else if(state === "error") setSegNote("حالة نموذج فصل الشخص: تعذّر نموذج القصّ القوي — " + segErrLabel(errCode) + ". تُجرَّب الطبقة التالية تلقائياً، وزر «إزالة الخلفية» يعيد المحاولة.");
 }
@@ -4350,22 +4361,51 @@ function getMatteSegmenter(){
       if(T.env){
         T.env.allowLocalModels = false;
         T.env.useBrowserCache = true;
-        if(T.env.backends && T.env.backends.onnx && T.env.backends.onnx.wasm) T.env.backends.onnx.wasm.numThreads = 1;
+        T.env.remoteHost = "https://huggingface.co/";
+        T.env.remotePathTemplate = "{model}/resolve/{revision}/";
+        if(T.env.backends && T.env.backends.onnx && T.env.backends.onnx.wasm){
+          T.env.backends.onnx.wasm.numThreads = 1;
+          /* تثبيت مسار ملفات WASM صراحةً على مجلد dist في CDN (موثّق الوجود):
+             بدونه يخمّن ONNX المسار من عنوان الصفحة الحالية فيفشل إنشاء
+             الجلسة داخل إطار التطبيق رغم سلامة النموذج والمكتبة */
+          T.env.backends.onnx.wasm.wasmPaths = MATTE_DIST;
+        }
       }
     }catch(e){}
-    /* RMBG-1.4 أولاً (قصّ مخصّص لإزالة الخلفية)، ثم MODNet بصيغتيه */
+    /* التشخيص الحقيقي للفشل السابق: مهمة "background-removal" غير موجودة
+       أصلاً في Transformers.js ‏2.17.2‎ (موجودة في الإصدار 3 فقط) فكانت أول
+       محاولتين تُرفضان فوراً برسالة «Unsupported pipeline»، وخطأ أي محاولة
+       كان يُبتلع بصمت فينهار الكل إلى رسالة عامة واحدة. الترتيب الصحيح
+       الآن: MODNet أولاً — نموذج أصيل للمكتبة (model_type: modnet، مهمته
+       image-segmentation، وملفّاه model_quantized.onnx ‏(6.6MB) وmodel.onnx
+       موثّقا الوجود على HuggingFace) — ثم RMBG-1.4 أخيراً بمهمته الصحيحة
+       image-segmentation (معرّفه وملفاته موجودة، لكن configه ذو شيفرة
+       مخصّصة قد لا تحمّله المكتبة، لذا لا يتقدّم على MODNet أبداً).
+       كل محاولة تُجرَّب مكمّمةً ثم كاملة الدقة، وخطأ كل محاولة يُحفَظ
+       بحرفيّته في matteState.lastError ويُعرَض في حالة النموذج */
     var attempts = [
-      ["background-removal", "briaai/RMBG-1.4"],
-      ["background-removal", "Xenova/modnet"],
-      ["image-segmentation", "Xenova/modnet"]
+      ["image-segmentation", "Xenova/modnet", true],
+      ["image-segmentation", "Xenova/modnet", false],
+      ["image-segmentation", "briaai/RMBG-1.4", true],
+      ["image-segmentation", "briaai/RMBG-1.4", false]
     ];
+    var errs = [];
     function tryNext(idx){
-      if(idx >= attempts.length) throw new Error("matte-load-model");
-      return Promise.resolve(T.pipeline(attempts[idx][0], attempts[idx][1], { quantized:true })).then(function(pipe){
-        matteState.holder = { seg: pipe, kind: attempts[idx][0] };
-        matteState.modelName = attempts[idx][1];
+      if(idx >= attempts.length){
+        matteState.lastError = errs.join(" | ");
+        throw new Error("matte-load: " + matteState.lastError);
+      }
+      var task = attempts[idx][0], modelId = attempts[idx][1], quant = attempts[idx][2];
+      return Promise.resolve(T.pipeline(task, modelId, { quantized: quant })).then(function(pipe){
+        matteState.holder = { seg: pipe, kind: task };
+        matteState.modelName = modelId;
+        matteState.lastError = "";
         return matteState.holder;
-      }, function(){ return tryNext(idx + 1); });
+      }, function(e){
+        var msg = (e && e.message) ? e.message : String(e || "unknown");
+        errs.push(modelId + (quant ? " (quantized)" : " (fp32)") + ": " + msg);
+        return tryNext(idx + 1);
+      });
     }
     return tryNext(0);
   });
@@ -4457,9 +4497,10 @@ function warmSegModel(){
   getMatteSegmenter().then(function(){
     matteState.failed = false;
     showMatteState("ready");
-  }, function(){
+  }, function(warmErr){
     matteState.failed = true;
-    showMatteState("error", "matte-load");
+    /* السبب الحقيقي من رفض التحميل نفسه (أو من سجلّ المحاولات) — لا رمز عام */
+    showMatteState("error", (warmErr && warmErr.message) || matteState.lastError || "matte-load");
     if(segState.inst){ showSegState("ready"); return; }
     if(segState.failed) return;
     showSegState("loading");
@@ -4754,12 +4795,12 @@ function removeBgNow(auto){
   var tol = parseInt($("psTol").value, 10) || 24;
   segState.busy = true;
   pushUndo();
-  /* الطبقة الأولى: نموذج القصّ القوي (RMBG/MODNet) */
+  /* الطبقة الأولى: نموذج القصّ القوي (MODNet ثم RMBG) */
   showMatteState(matteState.holder ? "running" : "loading");
   $("psStatus").textContent = matteState.holder ? "جارٍ فصل الشخص بنموذج القصّ القوي على جهازك…" : "جارٍ تجهيز نموذج القصّ القوي على جهازك…";
   segmentWithMatteModel(ps.work, tol).then(function(outCanvas){
     showMatteState("ready");
-    applySegResult(outCanvas, session, auto, "القصّ القوي (" + (matteState.modelName || "RMBG/MODNet") + ")");
+    applySegResult(outCanvas, session, auto, "القصّ القوي (" + (matteState.modelName || "MODNet") + ")");
   }, function(matteErr){
     if(!ps.open || ps.session !== session || !ps.work){ segState.busy = false; return; }
     /* الطبقة الثانية: MediaPipe — يُعرَض سبب تعذّر الطبقة الأولى الحقيقي */
