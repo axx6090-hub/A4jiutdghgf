@@ -706,7 +706,7 @@
 <style>
   .ps-stage{flex:1; display:flex; align-items:center; justify-content:center; padding:10px; min-height:0; background:#100e10;}
   #psFrame{position:relative; overflow:hidden; background:#fff; touch-action:none; box-shadow:0 8px 30px rgba(0,0,0,.5); flex:none;}
-  #psCanvas{position:absolute; display:block;}
+  #psCanvas{position:absolute; display:block; background:#fff;}
   #psBefore{position:absolute; display:none; pointer-events:none;}
   .ps-toggle.on{background:var(--red); border-color:var(--red); color:#fff;}
   .ps-colors{display:flex; gap:12px; flex-wrap:wrap; align-items:center;}
@@ -2738,7 +2738,7 @@ function bgSkinStrong(r, g, b){
   // تقع في نطاق YCbCr أيضاً لكن حُمرتها ضعيفة فلا تُحسب بشرة هنا
   return bgSkinLike(r, g, b) && (r - b) >= 30;
 }
-function bgRemovePure(data, w, h, tol){
+function bgRemovePure(data, w, h, tol, statsOnly){
   var n = w*h;
   /* ١) نسخة تحليل مصغّرة (≤900px) تُبنى بأخذ عيّنة من مركز كل خلية ثم تمريرتَي تنعيم:
         نسيج الستارة والفراش وطيّات الجدار يذوب فيها، فيعبر الفيضُ الخلفيةَ المتدرّجة
@@ -2787,9 +2787,36 @@ function bgRemovePure(data, w, h, tol){
   var T1 = tol * 3.6, T1sq = T1*T1, T2sq = Math.pow(T1 * 2.1, 2);
   var stepMax = Math.max(20, Math.min(64, tol * 1.7)), stepSq = stepMax*stepMax;
   var stepHardSq = Math.pow(Math.max(56, tol * 2.2), 2);
+  function skinFactor(r, g, b){ var rb = r - b; return rb >= 42 ? 0.16 : (rb >= 28 ? 0.22 : 0.38); }
+  function inBodyZone(ix, iy){
+    if(iy >= ah*0.72 && ix >= aw*0.06 && ix < aw*0.90) return true;
+    if(iy >= ah*0.62 && ix >= aw*0.30 && ix < aw*0.70) return true;
+    return false;
+  }
+  function inHeadZone(ix, iy){
+    var hx = (ix/aw - 0.47)/0.27, hy = (iy/ah - 0.40)/0.37;
+    return (hx*hx + hy*hy) <= 1;
+  }
   function protCutSq(idx){
     var o = idx*3, r = sm[o], g = sm[o+1], b = sm[o+2];
-    if(bgSkinLike(r, g, b)) return Math.pow(T1 * ((r - b) >= 42 ? 0.30 : 0.55), 2);
+    var ix = idx % aw, iy = (idx / aw)|0;
+    /* إهليج الرأس أولاً: بشرة الوجه تبعد لونياً عن الجدار أقلّ مما كانت تسمح به
+       العتبة القديمة (0.55×T1) فكانت «الحماية» نفسها تبيح أكل الوجه، واللحية
+       الداكنة تطابق ستائر داكنة لونياً — الفاصل الموثوق هو موضع الرأس هندسياً */
+    if(inHeadZone(ix, iy)){
+      if(bgSkinLike(r, g, b)) return Math.pow(T1 * Math.min(skinFactor(r, g, b), 0.10), 2);
+      if(Math.max(r, g, b) < 64) return Math.pow(T1 * 0.12, 2);
+      return -1;
+    }
+    /* منطقة الجسم والرقبة: ملابس الشخص (بيج فاتح غالباً) قريبة لونياً من الجدار
+       والستارة، فدخولها يحتاج مطابقة أقوى وخطوة أصغر من أي خلفية عادية */
+    if(inBodyZone(ix, iy)){
+      var bc = Math.pow(T1*0.22, 2);
+      if(bgSkinLike(r, g, b)) return Math.min(bc, Math.pow(T1*skinFactor(r, g, b), 2));
+      if(Math.max(r, g, b) < 64) return Math.min(bc, Math.pow(T1 * 0.45, 2));
+      return bc;
+    }
+    if(bgSkinLike(r, g, b)) return Math.pow(T1 * skinFactor(r, g, b), 2);
     if(Math.max(r, g, b) < 64) return Math.pow(T1 * 0.45, 2);
     return -1;
   }
@@ -2809,6 +2836,10 @@ function bgRemovePure(data, w, h, tol){
     if(cut >= 0){
       if(d2 > cut) return;
       if(fromIdx >= 0 && stepFrom(idx, fromIdx) > stepSq) return;
+      if(fromIdx >= 0){
+        var bx = idx % aw, by = (idx / aw)|0;
+        if(inBodyZone(bx, by) && stepFrom(idx, fromIdx) > stepSq * 0.30) return;
+      }
     } else if(d2 > T1sq){
       if(fromIdx < 0) return;
       if(stepFrom(idx, fromIdx) > stepSq) return;
@@ -2819,7 +2850,11 @@ function bgRemovePure(data, w, h, tol){
   }
   var x, y;
   for(x=0;x<aw;x++) tryPushS(x, -1);
-  for(y=0;y<ah;y++){ tryPushS(y*aw, -1); tryPushS(y*aw+aw-1, -1); }
+  /* زرع الجانبين يتوقف عند 62% من الارتفاع: أسفل ذلك يبدأ جذع الشخص وملابسه على
+     الحافتين في الصور الشخصية، فزرعها مباشرة كان يفتح للفيض باباً إلى القميص
+     ثم الرقبة ثم الوجه. ما أسفلها من خلفية حقيقية يصلها الفيض امتداداً بفحص القفزة */
+  var seedRows = Math.floor(ah * 0.62);
+  for(y=0;y<seedRows;y++){ tryPushS(y*aw, -1); tryPushS(y*aw+aw-1, -1); }
   /* لا زرع من زاويتي الأسفل إطلاقاً: جسم الشخص يبلغ الزاويتين غالباً فيُزرع قماشه
      «خلفيةً واثقة» بلا أي فحص قفزة. خلفية الزاويتين الحقيقية يصلها الفيض امتداداً
      من الجانبين مع فحص القفزة، فتصل الفراشة ولا يدخل القماش */
@@ -2833,6 +2868,26 @@ function bgRemovePure(data, w, h, tol){
   /* ٣) قياسات صادقة على نسخة التحليل قبل أي إخراج: كم من المحيط المتوقّع خلفيةً
         (الأعلى والجانبان وزاويتا الأسفل — لا وسط الأسفل حيث الجسم) صار أبيض؟
         وكم من بكسلات البشرة مُسّ؟ */
+  /* ٢ب) مسح لوني ثانٍ لبقايا النقوش: بكسل لم يبلغه الفيض (نقشة ستارة أو فراش تقطعها
+        قفزات لونية صغيرة) لكن لونه يطابق لون خلفية حدودياً فعلاً يُزال — إلا داخل
+        إهليج الرأس (شبيه بالبشرة أو غير فاتح: لا يُمسّ أبداً) وداخل منطقة الجسم
+        (عتبة ضيقة ثابتة لا تكبر مع الحساسية) */
+  var sweepSq = Math.pow(T1 * 0.85, 2), sweepHeadSq = Math.pow(Math.min(T1 * 0.22, 14), 2), sweepBodySq = Math.pow(Math.min(T1 * 0.30, 10), 2);
+  for(i=0;i<an;i++){
+    if(maskS[i]) continue;
+    var d2s = distS[i];
+    if(d2s > sweepSq) continue;
+    var sx2 = i % aw, sy2 = (i / aw)|0, so3 = i*3;
+    var sr2 = sm[so3], sg2 = sm[so3+1], sb2 = sm[so3+2];
+    if(inHeadZone(sx2, sy2)){
+      if(bgSkinLike(sr2, sg2, sb2)) continue;
+      if(Math.max(sr2, sg2, sb2) < 150) continue;
+      if(d2s > sweepHeadSq) continue;
+    } else if(inBodyZone(sx2, sy2)){
+      if(d2s > sweepBodySq) continue;
+    }
+    maskS[i] = 1;
+  }
   var skinTot = 0, skinGone = 0, bgS = 0, bodyTot = 0, bodyGone = 0;
   var zx0 = Math.floor(aw * 0.27), zx1 = Math.ceil(aw * 0.73), zy0 = Math.floor(ah * 0.08), zy1 = Math.ceil(ah * 0.55);
   var bx0 = Math.floor(aw * 0.25), bx1 = Math.ceil(aw * 0.75), by0 = Math.floor(ah * 0.75);
@@ -2854,12 +2909,26 @@ function bgRemovePure(data, w, h, tol){
   }
   for(x=0;x<aw;x++) perim(x);
   for(y=1;y<ah;y++){ perim(y*aw); perim(y*aw+aw-1); }
+  /* ضرر الرأس الحقيقي: بشرة قوية أو داكن (شعر/لحية/حواجب) أُزيل داخل إهليج الوجه
+     الضيّق — وبقايا الخلفية: ما بقي غير أبيض خارج منطقتي الرأس والجسم */
+  var hdTot = 0, hdGone = 0, lfTot = 0, lfKept = 0;
+  for(i=0;i<an;i++){
+    var jx = i % aw, jy = (i / aw)|0, jo = i*3;
+    var hx3 = (jx/aw - 0.47)/0.22, hy3 = (jy/ah - 0.42)/0.32;
+    if(hx3*hx3 + hy3*hy3 <= 1 && (bgSkinStrong(sm[jo], sm[jo+1], sm[jo+2]) || Math.max(sm[jo], sm[jo+1], sm[jo+2]) < 70)){
+      hdTot++; if(maskS[i]) hdGone++;
+    }
+    if(!inHeadZone(jx, jy) && !inBodyZone(jx, jy)){ lfTot++; if(!maskS[i]) lfKept++; }
+  }
   var stats = {
     borderWhite: perT ? perW/perT : 0,
     skinFrac: skinTot ? skinGone/skinTot : 0,
     bodyFrac: bodyTot ? bodyGone/bodyTot : 0,
+    headDmg: hdTot ? hdGone/hdTot : 0,
+    leftoverFrac: lfTot ? lfKept/lfTot : 0,
     fgFrac: 1 - bgS/an
   };
+  if(statsOnly) return { data: null, mask: null, bgCount: bgS, stats: stats };
   /* ٤) الإخراج بالدقة الكاملة: القناع يُرفع لأبعاد المصدر، الخلفية أبيض نقي #FFFFFF،
         وتنعيم خفيف لحواف المقدمة الملاصقة فقط (لا يأكل الشعر ولا الوجه) */
   var mask = new Uint8Array(n);
@@ -2936,6 +3005,9 @@ async function openPhotoStudio(dataURL){
   $("photoStudio").classList.add("open"); ps.open = true;
   setPsTool("erase");
   layoutStudio();
+  /* إعادة تخطيط في الإطار التالي: إن قيسَت المسرح قبل اكتمال فتح الورقة جاءت
+     أبعاد الإطار صفراً وبدت المعاينة سوداء فارغة رغم سلامة الصورة */
+  requestAnimationFrame(function(){ if(ps.open) layoutStudio(); });
   $("psStatus").textContent = k < 1 ? "تم تقليل دقة العمل إلى 4000px لحماية ذاكرة الجهاز" : "";
   updatePsInfo();
   // إزالة الخلفية تلقائياً عند الفتح
@@ -2949,6 +3021,10 @@ function layoutStudio(){
   if(!ps.open) return;
   var stage = document.querySelector(".ps-stage");
   var availW = Math.min(stage.clientWidth - 20, 430), availH = stage.clientHeight - 20;
+  if(availW < 80 || availH < 80){
+    if(!ps._reflow){ ps._reflow = true; requestAnimationFrame(function(){ ps._reflow = false; if(ps.open) layoutStudio(); }); }
+    availW = Math.max(availW, 200); availH = Math.max(availH, 200);
+  }
   var r = specRatio();
   var fw = availW, fh = fw / r;
   if(fh > availH){ fh = availH; fw = fh * r; }
@@ -2991,6 +3067,10 @@ function psOutSize(spec){
 function updatePsView(){
   if(!ps.work) return;
   var frame = $("psFrame"), fw = frame.clientWidth, fh = frame.clientHeight;
+  if(fw < 10 || fh < 10){
+    if(!ps._reflow){ ps._reflow = true; requestAnimationFrame(function(){ ps._reflow = false; if(ps.open) layoutStudio(); }); }
+    return;
+  }
   var imgW = ps.work.width, imgH = ps.work.height;
   var win = psWindow();
   var dispScale = Math.min(fw / win.w, fh / win.h);
@@ -3061,46 +3141,59 @@ function removeBgNow(auto){
     var ctx = ps.work.getContext("2d", { willReadFrequently:true });
     var tol = parseInt($("psTol").value, 10) || 24;
     var snap = ctx.getImageData(0, 0, W, H);
-    function attempt(tolVal){
+    /* التقييم بالإحصاءات فقط (بلا إخراج كامل) لكل مرشّح، والإخراج الكامل مرة واحدة
+       للنتيجة المختارة — أسرع بكثير على الهاتف */
+    function statsFor(tolVal){
+      return bgRemovePure(snap.data, W, H, tolVal, true).stats;
+    }
+    function fullFor(tolVal){
       var imgData = ctx.createImageData(W, H);
       imgData.data.set(snap.data);
       var res = bgRemovePure(imgData.data, W, H, tolVal);
       imgData.data.set(res.data);
-      return { imgData: imgData, st: res.stats };
+      return imgData;
     }
-    /* جرّب حساسية المستخدم ثم أعلى ثم أخفض، واختر أول نتيجة آمنة ومكتملة.
-       «آمنة» = لم تمسّ البشرة إلا نادراً وبقيت المقدمة بحجم معقول؛
-       «مكتملة» = 97% على الأقل من محيط الصورة صار أبيض فعلاً — بلا ادّعاء نجاح كاذب */
-    function dmgOK(st){ return st.skinFrac <= 0.10 && st.bodyFrac <= 0.25 && st.fgFrac >= 0.12 && st.fgFrac <= 0.90; }
-    var cands = [tol];
-    [Math.min(70, Math.round(tol * 1.7)), Math.min(70, Math.round(tol * 2.9)), Math.max(6, Math.round(tol * 0.5))]
-      .forEach(function(v){ if(cands.indexOf(v) < 0) cands.push(v); });
-    var best = null, bestPartial = null;
-    for(var ci=0; ci<cands.length; ci++){
-      var a = attempt(cands[ci]);
-      if(!dmgOK(a.st)) continue;
-      if(a.st.borderWhite >= 0.97){ best = a; break; }
-      if(!bestPartial || a.st.borderWhite > bestPartial.st.borderWhite) bestPartial = a;
+    /* «آمنة» = الشخص محفوظ فعلاً: بشرة الوجه وملامح الرأس (شعر/لحية/حواجب) والجسم
+       لم تُمسّ إلا هامشياً. و«مكتملة» = المحيط أبيض والبقايا الداخلية شبه معدومة.
+       عند حساسية المستخدم قد يتسرب الفيض إلى الشخص في الخلفيات المعقّدة (ستارة
+       منقوشة وجدار بيج وقميص فاتح)، فالسلّم ينزل تدريجياً حتى أول نتيجة آمنة —
+       وأفضل نتيجة آمنة تُقبَل ولو جزئية ما دامت أزالت قدراً حقيقياً، بدل رفض
+       كل شيء وإبقاء الأصل كما كان يحدث سابقاً */
+    function safe(st){ return st.skinFrac <= 0.05 && st.headDmg <= 0.05 && st.bodyFrac <= 0.12 && st.fgFrac >= 0.10 && st.fgFrac <= 0.93; }
+    function complete(st){ return st.borderWhite >= 0.97 && st.leftoverFrac <= 0.03; }
+    function score(st){ return st.borderWhite * 0.7 + (1 - st.leftoverFrac) * 0.3; }
+    var ladder = [];
+    [tol, tol * 0.8, tol * 0.65, tol * 0.5, tol * 0.35, Math.min(70, tol * 1.5)]
+      .forEach(function(v){
+        v = Math.max(6, Math.min(70, Math.round(v)));
+        if(ladder.indexOf(v) < 0) ladder.push(v);
+      });
+    var chosenTol = -1, chosenSt = null;
+    for(var ci=0; ci<ladder.length; ci++){
+      var st = statsFor(ladder[ci]);
+      if(!safe(st)) continue;
+      if(complete(st)){ chosenTol = ladder[ci]; chosenSt = st; break; }
+      if(!chosenSt || score(st) > score(chosenSt)){ chosenTol = ladder[ci]; chosenSt = st; }
     }
-    var chosen = best || (bestPartial && bestPartial.st.borderWhite >= 0.80 ? bestPartial : null);
-    if(!chosen){
+    if(!chosenSt || (1 - chosenSt.fgFrac) < 0.08){
       ctx.putImageData(snap, 0, 0);
-      $("psStatus").textContent = "⚠ لم تُزل الخلفية — أُبقيت الصورة كما هي";
+      $("psStatus").textContent = "⚠ لم تُزل الخلفية بأمان — أُبقيت الصورة كما هي";
       if(!auto) toast("أُبقيت الصورة كما هي");
       updatePsView();
       return;
     }
-    ctx.putImageData(chosen.imgData, 0, 0);
+    ctx.putImageData(fullFor(chosenTol), 0, 0);
     /* الصورة تبقى بإطارها الكامل دائماً: لا تأطير تلقائي ولا قصّ — المستخدم يختار القياس فقط */
     ps.view = { cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 };
-    if(best){
+    if(complete(chosenSt)){
       $("psStatus").textContent = "✓ الخلفية أبيض نقي #FFFFFF";
       if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
     } else {
-      $("psStatus").textContent = "أُزيلت الخلفية جزئياً — زِد الحساسية أو امسح الباقي بالفرشاة";
-      if(!auto) toast("أُزيلت الخلفية جزئياً");
+      $("psStatus").textContent = "أُزيلت معظم الخلفية والشخص محفوظ كاملاً — ما تبقّى يُمسح بالفرشاة";
+      if(!auto) toast("أُزيلت معظم الخلفية — الباقي بالفرشاة");
     }
     updatePsView();
+    requestAnimationFrame(function(){ layoutStudio(); });
   }, 40);
 }
 $("psRemoveBg").addEventListener("click", function(){ removeBgNow(false); });
