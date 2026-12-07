@@ -507,8 +507,13 @@
     <label>حجم الورقة
       <select id="pageSize">
         <option value="A4" selected>A4 — 210×297</option>
+        <option value="A3">A3 — 297×420</option>
         <option value="A5">A5 — 148×210</option>
+        <option value="A6">A6 — 105×148</option>
+        <option value="B4">B4 — 250×353</option>
+        <option value="B5">B5 — 176×250</option>
         <option value="Letter">Letter — 216×279</option>
+        <option value="Legal">Legal — 216×356</option>
       </select>
     </label>
     <label class="chk-label" for="gridToggle">الشبكة
@@ -526,7 +531,7 @@
       <button class="btn small primary" id="btnExport">⬇ تصدير وطباعة ▾</button>
       <span class="menu-pop" id="exportMenu">
         <button data-exp="pdf">📄 تصدير PDF بالمقاس الحقيقي</button>
-        <button data-exp="word">📝 تصدير Word ‏(.docx) — صفحة A4 بالمقاس الحقيقي</button>
+        <button data-exp="word">📝 تصدير Word ‏(.docx) — بمقاس الورقة المختار</button>
         <button data-exp="png">🖼 تصدير صورة PNG ‏(600dpi — أعلى دقة)</button>
         <button data-exp="html">📦 تنزيل نسخة البرنامج (ملف واحد)</button>
       </span>
@@ -638,9 +643,9 @@
       <h3>٤) الارتباط بـ Muse</h3>
       <p>هذا البرنامج ملف مستقل يعمل وحده، ولا يستطيع الاتصال مباشرة بمحادثة Muse أو إرسال الصور إليها — لهذا السبب صُمم التحديد التلقائي ليعمل محلياً على جهازك. إذا أردت تعديل البرنامج أو إضافة ميزة جديدة، اطلب ذلك من Muse داخل المحادثة وسيطوّر لك نسخة جديدة. <a href="https://muse.ai" target="_blank" rel="noopener">فتح Muse لطلب تعديل</a></p>
       <h3>٥) الطباعة بالمقاس الحقيقي</h3>
-      <p>صدّر PDF واطبعه، أو صدّر ملف Word ‏(.docx)‎ إذا كنت تفضّل التحرير في Word — تُبنى صفحة A4 ‏(210×297 مم) وتُثبَّت كل صورة بموضعها ومقاسها بالمليمتر كما هي على الورقة، ويُبنى الملف كاملاً على جهازك بدون أي رفع. أو في الملف المنزّل على جهازك استخدم أمر طباعة المتصفح نفسه وستُجهَّز ورقة الطباعة تلقائياً بالمقاس الحقيقي. وتأكد من إعدادات الطابعة: المقياس 100% (الحجم الفعلي) وبدون «ملاءمة للصفحة»، حتى تخرج المستمسكات بمقاساتها الرسمية بالمليمتر. ملف HTML مستقل لا يستطيع التحكم بالطابعة مباشرة عبر USB أو الشبكة — الطريق المضمون للمقاس الدقيق هو ملف PDF المُصدَّر أو طباعة المتصفح بمقياس 100%.</p>
+      <p>صدّر PDF واطبعه، أو صدّر ملف Word ‏(.docx)‎ إذا كنت تفضّل التحرير في Word — تُبنى الصفحة بمقاس الورقة المختار من الإعدادات (A4 ‏210×297 مم هو الافتراضي، وتتوفر أيضاً A3 وA5 وA6 وB4 وB5 وLetter وLegal) وتُثبَّت كل صورة بموضعها ومقاسها بالمليمتر كما هي على الورقة، ويُبنى الملف كاملاً على جهازك بدون أي رفع. أو في الملف المنزّل على جهازك استخدم أمر طباعة المتصفح نفسه وستُجهَّز ورقة الطباعة تلقائياً بالمقاس الحقيقي. وتأكد من إعدادات الطابعة: المقياس 100% (الحجم الفعلي) وبدون «ملاءمة للصفحة»، حتى تخرج المستمسكات بمقاساتها الرسمية بالمليمتر. ملف HTML مستقل لا يستطيع التحكم بالطابعة مباشرة عبر USB أو الشبكة — الطريق المضمون للمقاس الدقيق هو ملف PDF المُصدَّر أو طباعة المتصفح بمقياس 100%.</p>
       <h3>٦) صور المعاملات (خلفية بيضاء وقاط)</h3>
-      <p>من زر «صورة معاملة»: تُزال الخلفية محلياً وتُستبدل بأبيض نقي ‎#FFFFFF‎ تماماً، ويمكنك تصحيح الحواف بفرشاة المسح (للأبيض) وفرشاة الاسترجاع، وضبط حساسية الإزالة بالمنزلق. الإزالة المحلية تعطي أفضل نتيجة عندما تكون الخلفية الأصلية موحّدة اللون والإضاءة — وهي ليست بجودة خدمات الذكاء السحابية، لكنها تعمل بالكامل على جهازك بدون رفع أي صورة. منطقة الوجه محميّة برمجياً ولا تُبيَّض أبداً، ومع الخلفيات المزدحمة أو المزخرفة (ستائر وأثاث ونقوش) قد تبقى بقايا تحتاج تصحيحاً بالفرشاة؛ لأفضل نتيجة صوّر أمام جدار سادة فاتح اللون. بعدها ألبس القاط الجاهز (أسود + قميص أبيض + رباط أحمر هو الافتراضي) وعدّل مقاسه وموضعه، ثم صدّر المقاسين: «6 صور — 35×45 مم» و«8 صور — 28×34 مم» بصيغة PNG بدقة 600dpi أو ضع النسخ على ورقة A4 للطباعة.</p>
+      <p>من زر «صورة معاملة»: تُزال الخلفية محلياً وتُستبدل بلون الخلفية المختار — أبيض نقي ‎#FFFFFF‎ هو الافتراضي، وتتوفر ألوان جاهزة (رمادي وأزرق وأخضر وبيج ووردي فاتح) أو أي لون مخصص — ويمكنك تصحيح الحواف بفرشاة المسح وفرشاة الاسترجاع، وضبط حساسية الإزالة بالمنزلق. الإزالة المحلية تعطي أفضل نتيجة عندما تكون الخلفية الأصلية موحّدة اللون والإضاءة — وهي ليست بجودة خدمات الذكاء السحابية، لكنها تعمل بالكامل على جهازك بدون رفع أي صورة. منطقة الوجه محميّة برمجياً ولا تُبيَّض أبداً، ومع الخلفيات المزدحمة أو المزخرفة (ستائر وأثاث ونقوش) قد تبقى بقايا تحتاج تصحيحاً بالفرشاة؛ لأفضل نتيجة صوّر أمام جدار سادة فاتح اللون. بعدها ألبس أحد القوالب الجاهزة للقاط (أسود + قميص أبيض + رباط أحمر هو الافتراضي، وتتوفر قوالب كحلية ورمادية وبنية وغيرها، مع أو بدون رباط، أو ألوان مخصصة بالكامل) وعدّل مقاسه وموضعه، ثم صدّر: «6 صور — 35×45 مم» أو «8 صور — 28×34 مم» أو «9 صور — 35×45 مم» كشبكة 3×3، بصيغة PNG بدقة 600dpi أو ضع النسخ على الورقة للطباعة.</p>
       <h3>٧) الحفظ التلقائي</h3>
       <p>بعد موافقتك على الحفظ في إشعار الخصوصية، يُحفظ عملك تلقائياً على هذا الجهاز أثناء الشغل (قاعدة بيانات المتصفح المحلية)، فإذا أُغلقت الصفحة بالخطأ ستجد شريطاً لاستعادة عملك عند فتحها من جديد. أما في وضع «بدون حفظ» فلا يوجد أي حفظ تلقائي ولا استعادة — يضيع العمل عند إغلاق الصفحة. زر «حذف الحفظ التلقائي» يمسح هذه النسخة نهائياً من الجهاز.</p>
       <h3>٨) إذا الأزرار ما تستجيب (معاينة الملفات)</h3>
@@ -750,11 +755,26 @@
     <div class="ed-row">
       <button class="ed-btn ps-toggle on" id="psSize6">6 صور — 35×45 مم</button>
       <button class="ed-btn ps-toggle" id="psSize8">8 صور — 28×34 مم</button>
+      <button class="ed-btn ps-toggle" id="psSize9">9 صور — 35×45 مم (3×3)</button>
       <button class="ed-btn ps-toggle" id="psBeforeBtn">👁 قبل / بعد</button>
       <span class="ps-info" id="psInfo"></span>
     </div>
+    <div class="ps-sec" style="border-top:none; padding-top:2px;">
+      <div class="ps-sec-t">🎨 لون خلفية الصورة — الافتراضي أبيض نقي ‎#FFFFFF‎</div>
+      <div class="ed-row" id="psBgSwatches" style="gap:8px;">
+        <button class="ed-btn ps-toggle on" data-bg="#ffffff" style="min-height:40px;">⬜ أبيض نقي</button>
+        <button class="ed-btn ps-toggle" data-bg="#f2f2f2" style="min-height:40px;">رمادي فاتح</button>
+        <button class="ed-btn ps-toggle" data-bg="#dbeafe" style="min-height:40px;">أزرق فاتح</button>
+        <button class="ed-btn ps-toggle" data-bg="#e8f5e9" style="min-height:40px;">أخضر فاتح</button>
+        <button class="ed-btn ps-toggle" data-bg="#fdf2e3" style="min-height:40px;">بيج فاتح</button>
+        <button class="ed-btn ps-toggle" data-bg="#fce4ec" style="min-height:40px;">وردي فاتح</button>
+        <label style="color:#cfc9cf; font-size:13px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">لون مخصص <input type="color" id="psBgCustom" value="#ffffff" style="width:44px; height:36px; min-height:36px; border:1px solid #454046; border-radius:8px; background:#2a272b; padding:2px; cursor:pointer;"></label>
+        <span class="ps-info" id="psBgInfo">الخلفية الحالية: أبيض نقي #FFFFFF</span>
+      </div>
+      <p class="ps-note">اختر لوناً ليُستخدم بدل الأبيض في الخلفية المُزالة وفي فرشاة المسح وفي خلفية التصدير. «أبيض نقي» يبقى هو الافتراضي المطلوب لمعظم المعاملات الرسمية.</p>
+    </div>
     <div class="ps-sec">
-      <div class="ps-sec-t">① إزالة الخلفية — تصبح بيضاء نقية ‎#FFFFFF‎ خالصة</div>
+      <div class="ps-sec-t">① إزالة الخلفية — تصبح بلون الخلفية المختار (أبيض نقي ‎#FFFFFF‎ افتراضياً)</div>
       <div class="ed-row">
         <button class="ed-btn red" id="psRemoveBg">✦ إزالة الخلفية للأبيض النقي</button>
         <button class="ed-btn ps-toggle" data-tool="pan" id="psToolPan">✋ تحريك وتكبير</button>
@@ -779,7 +799,13 @@
             <option value="black-red" selected>قاط أسود + قميص أبيض + رباط أحمر</option>
             <option value="navy-blue">قاط كحلي + قميص أبيض + رباط أزرق</option>
             <option value="gray-dark">قاط رمادي + قميص فاتح + رباط غامق</option>
+            <option value="black-blue">قاط أسود + قميص أبيض + رباط أزرق</option>
+            <option value="brown-gold">قاط بني + قميص كريمي + رباط ذهبي</option>
+            <option value="charcoal-burgundy">قاط فحمي + قميص أبيض + رباط عنابي</option>
+            <option value="darkgreen">قاط أخضر غامق + قميص أبيض + رباط أخضر</option>
+            <option value="lightgray">قاط رمادي فاتح + قميص أبيض + رباط كحلي</option>
             <option value="black-notie">قاط أسود + قميص أبيض — بدون رباط</option>
+            <option value="navy-notie">قاط كحلي + قميص أبيض — بدون رباط</option>
             <option value="custom">ألوان مخصصة 👇</option>
           </select>
         </label>
@@ -795,14 +821,15 @@
       </div>
     </div>
     <div class="ps-sec">
-      <div class="ps-sec-t">③ التصدير — أعلى دقة PNG ‏(600dpi)‎ أو نسخ على A4</div>
+      <div class="ps-sec-t">③ التصدير — أعلى دقة PNG ‏(600dpi)‎ أو نسخ على الورقة</div>
       <div class="ed-row">
         <label style="color:#cfc9cf; font-size:13px; font-weight:700;">عدد النسخ
           <select id="psCopies" style="background:#2a272b; color:#fff; border-color:#454046;">
-            <option value="auto" selected>تلقائي (6 أو 8 حسب المقاس)</option>
+            <option value="auto" selected>تلقائي (6 أو 8 أو 9 حسب المقاس)</option>
             <option value="4">4 نسخ</option>
             <option value="6">6 نسخ</option>
             <option value="8">8 نسخ</option>
+            <option value="9">9 نسخ (3×3)</option>
             <option value="12">12 نسخة</option>
           </select>
         </label>
@@ -811,8 +838,10 @@
       <div class="ed-row">
         <button class="ed-btn red" id="psDl6">⬇ PNG ‏«6 صور» 35×45</button>
         <button class="ed-btn red" id="psDl8">⬇ PNG ‏«8 صور» 28×34</button>
-        <button class="ed-btn" id="psPlace6">📄 وضع «6 صور» على A4</button>
-        <button class="ed-btn" id="psPlace8">📄 وضع «8 صور» على A4</button>
+        <button class="ed-btn red" id="psDl9">⬇ PNG ‏«9 صور» 35×45 (3×3)</button>
+        <button class="ed-btn" id="psPlace6">📄 وضع «6 صور» على الورقة</button>
+        <button class="ed-btn" id="psPlace8">📄 وضع «8 صور» على الورقة</button>
+        <button class="ed-btn" id="psPlace9">📄 وضع «9 صور» 3×3 على الورقة</button>
       </div>
       <span class="ps-info" id="psOutInfo"></span>
     </div>
@@ -867,16 +896,16 @@
   <div class="sheet">
     <div class="grip"></div>
     <div class="sheet-head">
-      <div><h2>تصدير وطباعة</h2><p>صفحة A4 ثابتة 210×297 مم — اختر الصيغة التي تفضّلها</p></div>
+      <div><h2>تصدير وطباعة</h2><p>بمقاس الورقة المختار حالياً (A4 افتراضياً) — اختر الصيغة التي تفضّلها</p></div>
       <button class="x-btn" data-close="exportOverlay">✕</button>
     </div>
     <div class="exp-list">
       <button class="btn primary" data-exp2="pdf">📄 تصدير PDF — بالمقاس الحقيقي</button>
-      <button class="btn" data-exp2="word">📝 تصدير Word ‏(.docx) — الصور بمواضعها ومقاساتها على A4</button>
+      <button class="btn" data-exp2="word">📝 تصدير Word ‏(.docx) — الصور بمواضعها ومقاساتها على الورقة</button>
       <button class="btn" data-exp2="png">🖼 تصدير صورة PNG ‏(600dpi — أعلى دقة)</button>
       <button class="btn" data-exp2="html">📦 تنزيل نسخة البرنامج (ملف واحد)</button>
     </div>
-    <p class="drawer-note" style="margin-top:12px;">كل التصدير يُبنى على جهازك محلياً بدون رفع أي صورة. في ملف Word تُثبَّت كل صورة بموضعها ومقاسها بالمليمتر على صفحة A4.</p>
+    <p class="drawer-note" style="margin-top:12px;">كل التصدير يُبنى على جهازك محلياً بدون رفع أي صورة. في ملف Word تُثبَّت كل صورة بموضعها ومقاسها بالمليمتر على صفحة بمقاس الورقة المختار.</p>
   </div>
 </div>
 
@@ -938,8 +967,9 @@ var BUILTIN = [
     {id:"death",    name:"شهادة الوفاة",  w:210, h:297, note:"حجم A4 كامل", icon:"📄"}
   ]},
   {group:"صور شخصية", items:[
-    {id:"photo6", name:"6 صور — 35×45 مم", w:35, h:45, note:"صور معاملات • 6 نسخ على A4", icon:"👤"},
-    {id:"photo8", name:"8 صور — 28×34 مم", w:28, h:34, note:"صور معاملات • 8 نسخ على A4", icon:"👤"},
+    {id:"photo6", name:"6 صور — 35×45 مم", w:35, h:45, note:"صور معاملات • 6 نسخ على الورقة", icon:"👤"},
+    {id:"photo8", name:"8 صور — 28×34 مم", w:28, h:34, note:"صور معاملات • 8 نسخ على الورقة", icon:"👤"},
+    {id:"photo9", name:"9 صور — 35×45 مم (3×3)", w:35, h:45, note:"صور معاملات • شبكة 3×3 على الورقة", icon:"👤"},
     {id:"photo46", name:"صورة شخصية 4×6", w:40, h:60, note:"للمعاملات الرسمية", icon:"👤"}
   ]}
 ];
@@ -957,7 +987,7 @@ function allTemplates(){
 function findTemplate(id){ var a = allTemplates(); for(var i=0;i<a.length;i++) if(a[i].id===id) return a[i]; return null; }
 
 /* ---------- حالة الصفحة ---------- */
-var PAGE_SIZES = { A4:{w:210,h:297,label:"A4"}, A5:{w:148,h:210,label:"A5"}, Letter:{w:216,h:279,label:"Letter"} };
+var PAGE_SIZES = { A4:{w:210,h:297,label:"A4"}, A3:{w:297,h:420,label:"A3"}, A5:{w:148,h:210,label:"A5"}, A6:{w:105,h:148,label:"A6"}, B4:{w:250,h:353,label:"B4"}, B5:{w:176,h:250,label:"B5"}, Letter:{w:216,h:279,label:"Letter"}, Legal:{w:216,h:356,label:"Legal"} };
 var pageKey = "A4";
 var items = [];        // {id,type,name,w,h,x,y,rot,z,img,orig,corners,adj}
 var selectedId = null;
@@ -2674,13 +2704,20 @@ function drawSuit(ctx, W, H, o){
 /* ---------- حالة الاستوديو ---------- */
 var PHOTO_SPECS = {
   "6": { w:35, h:45, name:"6 صور — 35×45 مم", copies:6, file:"6-photos-35x45" },
-  "8": { w:28, h:34, name:"8 صور — 28×34 مم", copies:8, file:"8-photos-28x34" }
+  "8": { w:28, h:34, name:"8 صور — 28×34 مم", copies:8, file:"8-photos-28x34" },
+  "9": { w:35, h:45, name:"9 صور — 35×45 مم (3×3)", copies:9, file:"9-photos-35x45-3x3", grid:3 }
 };
 var SUIT_PRESETS = {
   "black-red":   { suit:"#17181c", shirt:"#ffffff", tie:"#a41623" },
   "navy-blue":   { suit:"#1b2a4a", shirt:"#ffffff", tie:"#2456a6" },
   "gray-dark":   { suit:"#5a5d63", shirt:"#eef1f4", tie:"#23242a" },
+  "black-blue":  { suit:"#17181c", shirt:"#ffffff", tie:"#2456a6" },
+  "brown-gold":  { suit:"#4a3220", shirt:"#fdf6e3", tie:"#b8860b" },
+  "charcoal-burgundy": { suit:"#2b2b2e", shirt:"#ffffff", tie:"#6d1220" },
+  "darkgreen":   { suit:"#17301f", shirt:"#ffffff", tie:"#1e5c34" },
+  "lightgray":   { suit:"#9aa0a6", shirt:"#ffffff", tie:"#1b2a4a" },
   "black-notie": { suit:"#17181c", shirt:"#ffffff", tie:null },
+  "navy-notie":  { suit:"#1b2a4a", shirt:"#ffffff", tie:null },
   "custom": null
 };
 var ps = {
@@ -2689,6 +2726,7 @@ var ps = {
   view:{ cx:0.5, cy:0.45, hFrac:1.0, ox:0, oy:0, dispScale:1 },
   suitOn:true, suitTop:0.68, suitScale:1.08,
   suit:"#17181c", shirt:"#ffffff", tie:"#a41623", tieOn:true,
+  bgColor:"#ffffff",
   enhance:false, white:0, cut:true, undoStack:[], redoStack:[]
 };
 if(consentGranted){ try{
@@ -2788,13 +2826,18 @@ function drawSuitPreview(){
   if(!ps.suitOn) return;
   drawSuit(ctx, sc.width, sc.height, { top: ps.suitTop * sc.height, scale: ps.suitScale, suit: ps.suit, shirt: ps.shirt, tie: ps.tieOn ? ps.tie : null });
 }
+function hexToRgb(hex){
+  var n = parseInt(String(hex).replace("#",""), 16);
+  if(isNaN(n)) return {r:255,g:255,b:255};
+  return { r:(n>>16)&255, g:(n>>8)&255, b:n&255 };
+}
 function updatePsInfo(){
   if(!ps.work) return;
-  var s6 = PHOTO_SPECS["6"], s8 = PHOTO_SPECS["8"];
+  var s6 = PHOTO_SPECS["6"], s8 = PHOTO_SPECS["8"], s9 = PHOTO_SPECS["9"];
   function px(s){ return Math.round(s.w/25.4*600) + "×" + Math.round(s.h/25.4*600); }
   $("psInfo").textContent = "المصدر: " + ps.srcW + "×" + ps.srcH + " بكسل • نسخة العمل: " + ps.work.width + "×" + ps.work.height;
-  var c6 = composeInfo(s6), c8 = composeInfo(s8);
-  $("psOutInfo").textContent = "الناتج PNG بدقة 600dpi — «6 صور»: " + px(s6) + " بكسل" + c6 + " • «8 صور»: " + px(s8) + " بكسل" + c8;
+  var c6 = composeInfo(s6), c8 = composeInfo(s8), c9 = composeInfo(s9);
+  $("psOutInfo").textContent = "الناتج PNG بدقة 600dpi — «6 صور»: " + px(s6) + " بكسل" + c6 + " • «8 صور»: " + px(s8) + " بكسل" + c8 + " • «9 صور 3×3»: ورقة " + px(s9) + " لكل صورة" + c9;
 }
 function composeInfo(s){
   var visH = ps.view.hFrac * ps.work.height;
@@ -2977,6 +3020,13 @@ function removeBgNow(auto){
     var removedIslands = cleanIslands(res.mask, imgData.data, W, H);
     var geo = personProfile(res.mask, W, H);
     var restored = geo ? restoreFaceCore(imgData, res.mask, W, H, geo) : 0;
+    // لون الخلفية المختار (الافتراضي أبيض نقي): تلوين كل بكسلات الخلفية باللون المختار
+    var bgRgb = hexToRgb(ps.bgColor || "#ffffff");
+    if(bgRgb.r !== 255 || bgRgb.g !== 255 || bgRgb.b !== 255){
+      for(var bi = 0; bi < W * H; bi++){
+        if(res.mask[bi]){ var bo = bi * 4; imgData.data[bo] = bgRgb.r; imgData.data[bo+1] = bgRgb.g; imgData.data[bo+2] = bgRgb.b; imgData.data[bo+3] = 255; }
+      }
+    }
     ctx.putImageData(imgData, 0, 0);
     if(auto){
       var framed = geo ? frameFromHead(geo, W, H) : false;
@@ -2989,12 +3039,34 @@ function removeBgNow(auto){
       $("psZoom").value = zv; $("psZoomVal").textContent = zv + "%";
     }
     var pct = Math.round((res.bgCount + removedIslands - restored) / (W * H) * 100);
-    $("psStatus").textContent = "✓ صارت كل الخلفية حول الشخص بيضاء نقية #FFFFFF (أُزيل " + pct + "% من الصورة) — صحّح أي بقايا صغيرة حول الشعر بالفرشاة إذا لزم";
+    $("psStatus").textContent = "✓ صارت كل الخلفية حول الشخص بلون " + (ps.bgColor && ps.bgColor.toLowerCase() !== "#ffffff" ? ps.bgColor.toUpperCase() : "أبيض نقي #FFFFFF") + " (أُزيل " + pct + "% من الصورة) — صحّح أي بقايا صغيرة حول الشعر بالفرشاة إذا لزم";
     if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
     updatePsView();
   }, 40);
 }
 $("psRemoveBg").addEventListener("click", function(){ removeBgNow(false); });
+/* ---------- لون الخلفية: افتراضي أبيض نقي، ويُطبَّق على الإزالة والفرشاة والتصدير ---------- */
+function setBgColor(hex, silent){
+  ps.bgColor = hex;
+  var rgb = hexToRgb(hex);
+  var isWhite = rgb.r === 255 && rgb.g === 255 && rgb.b === 255;
+  document.querySelectorAll("#psBgSwatches [data-bg]").forEach(function(b){
+    b.classList.toggle("on", b.dataset.bg.toLowerCase() === hex.toLowerCase());
+  });
+  var cp = $("psBgCustom"); if(cp && cp.value.toLowerCase() !== hex.toLowerCase()) cp.value = hex;
+  var info = $("psBgInfo");
+  if(info) info.textContent = isWhite ? "الخلفية الحالية: أبيض نقي #FFFFFF" : ("الخلفية الحالية: " + hex.toUpperCase() + " — أعد «إزالة الخلفية» لتطبيقها على الصورة الحالية، وتُستخدم فوراً في الفرشاة والتصدير");
+  if(ps.work && !silent){
+    // إعادة تلوين الخلفية البيضاء الحالية فوراً دون إعادة الإزالة كاملة: كل بكسل أبيض نقي ملاصق للخلفية يُلوَّن
+    // (نكتفي بتنبيه المستخدم إن لم تكن الخلفية بيضاء بعد — التطبيق الكامل عند إعادة الإزالة)
+    toast(isWhite ? "لون الخلفية: أبيض نقي #FFFFFF" : ("لون الخلفية: " + hex.toUpperCase() + " — اضغط «إزالة الخلفية» لتطبيقه على الصورة"));
+  }
+  updatePsView();
+}
+document.querySelectorAll("#psBgSwatches [data-bg]").forEach(function(b){
+  b.addEventListener("click", function(){ setBgColor(b.dataset.bg, false); });
+});
+$("psBgCustom").addEventListener("input", function(){ setBgColor(this.value, false); });
 $("psTol").addEventListener("input", function(){ $("psTolVal").textContent = this.value; });
 $("psWht").addEventListener("input", function(){
   ps.white = parseInt(this.value, 10) || 0;
@@ -3032,7 +3104,7 @@ function paintAt(e){
   var ctx = ps.work.getContext("2d");
   ctx.save();
   ctx.beginPath(); ctx.arc(cxp, cyp, rad, 0, Math.PI * 2); ctx.clip();
-  if(ps.tool === "erase"){ ctx.fillStyle = "#ffffff"; ctx.fillRect(cxp - rad, cyp - rad, rad * 2, rad * 2); }
+  if(ps.tool === "erase"){ ctx.fillStyle = ps.bgColor || "#ffffff"; ctx.fillRect(cxp - rad, cyp - rad, rad * 2, rad * 2); }
   else if(ps.tool === "restore"){ ctx.drawImage(ps.orig, 0, 0); }
   ctx.restore();
   var dctx = $("psCanvas").getContext("2d");
@@ -3129,8 +3201,16 @@ $("psSuitScale").addEventListener("input", function(){
   $("psSuitScaleVal").textContent = this.value + "%";
   saveSuitPrefs(); drawSuitPreview();
 });
-$("psSize6").addEventListener("click", function(){ ps.size = "6"; $("psSize6").classList.add("on"); $("psSize8").classList.remove("on"); layoutStudio(); });
-$("psSize8").addEventListener("click", function(){ ps.size = "8"; $("psSize8").classList.add("on"); $("psSize6").classList.remove("on"); layoutStudio(); });
+function setPsSize(k){
+  ps.size = k;
+  $("psSize6").classList.toggle("on", k === "6");
+  $("psSize8").classList.toggle("on", k === "8");
+  var b9 = $("psSize9"); if(b9) b9.classList.toggle("on", k === "9");
+  layoutStudio();
+}
+$("psSize6").addEventListener("click", function(){ setPsSize("6"); });
+$("psSize8").addEventListener("click", function(){ setPsSize("8"); });
+$("psSize9").addEventListener("click", function(){ setPsSize("9"); });
 $("psCut").addEventListener("click", function(){
   ps.cut = !ps.cut; this.classList.toggle("on", ps.cut);
   this.textContent = ps.cut ? "✂ خطوط قص: تعمل" : "✂ خطوط قص: متوقفة";
@@ -3148,7 +3228,7 @@ function composePhoto(spec){
   cv.__effDpi = Math.round(outW / spec.w * 25.4);
   cv.__srcLimited = outW < targetW;
   var ctx = cv.getContext("2d");
-  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, outW, outH);
+  ctx.fillStyle = ps.bgColor || "#ffffff"; ctx.fillRect(0, 0, outW, outH);
   ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   if(ps.enhance || ps.white){ try{ ctx.filter = "brightness(" + ((ps.enhance ? 1.06 : 1) * (1 + (ps.white || 0) * 0.0035)) + ") contrast(" + (ps.enhance ? 1.07 : 1) + ") saturate(" + (ps.enhance ? 1.05 : 1) + ")"; }catch(e){} }
@@ -3162,9 +3242,24 @@ function composePhoto(spec){
   }
   return cv;
 }
+function composeSheet9(spec){
+  var single = composePhoto(spec);
+  var gap = Math.round(single.width * 0.06);
+  var W = single.width * 3 + gap * 4, H = single.height * 3 + gap * 4;
+  var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  cv.__effDpi = single.__effDpi; cv.__srcLimited = single.__srcLimited;
+  var ctx = cv.getContext("2d");
+  ctx.fillStyle = ps.bgColor || "#ffffff"; ctx.fillRect(0, 0, W, H);
+  for(var r = 0; r < 3; r++) for(var c = 0; c < 3; c++){
+    var x = gap + c * (single.width + gap), y = gap + r * (single.height + gap);
+    ctx.drawImage(single, x, y);
+    if(ps.cut){ ctx.strokeStyle = "#bbbbbb"; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, single.width - 2, single.height - 2); }
+  }
+  return cv;
+}
 function downloadPhoto(kind){
   var spec = PHOTO_SPECS[kind];
-  var cv = composePhoto(spec);
+  var cv = kind === "9" ? composeSheet9(spec) : composePhoto(spec);
   var dpi = cv.__effDpi || 600;
   cv.toBlob(function(b){
     if(b){
@@ -3175,6 +3270,7 @@ function downloadPhoto(kind){
 }
 $("psDl6").addEventListener("click", function(){ downloadPhoto("6"); });
 $("psDl8").addEventListener("click", function(){ downloadPhoto("8"); });
+$("psDl9").addEventListener("click", function(){ downloadPhoto("9"); });
 function placeCopies(kind){
   var spec = PHOTO_SPECS[kind];
   var cv = composePhoto(spec);
@@ -3182,6 +3278,22 @@ function placeCopies(kind){
   var sel = $("psCopies").value;
   var n = sel === "auto" ? spec.copies : parseInt(sel, 10);
   var ps2 = pageSize();
+  if(kind === "9"){
+    // شبكة 3×3 منتظمة وموسّطة على الورقة الحالية (A4 افتراضياً) بفجوات متساوية
+    var gap9 = 5, cols = 3, rows = 3;
+    var totalW = cols * spec.w + (cols - 1) * gap9, totalH = rows * spec.h + (rows - 1) * gap9;
+    var sx = Math.max(marginMm, (ps2.w - totalW) / 2), sy = Math.max(marginMm, (ps2.h - totalH) / 2);
+    var placed9 = 0;
+    for(var r9 = 0; r9 < rows; r9++) for(var c9 = 0; c9 < cols; c9++){
+      if(placed9 >= n) break;
+      var it9 = addItem({ type:"image", name: spec.name, w: spec.w, h: spec.h, x: sx + c9 * (spec.w + gap9), y: sy + r9 * (spec.h + gap9), img: url, orig: null, corners: null, cut: ps.cut });
+      it9.z = zCounter++; placed9++;
+    }
+    renderItems();
+    closePhotoStudio();
+    toast("وُضعت " + placed9 + " نسخة من «" + spec.name + "» كشبكة 3×3 على الورقة بالمقاس الحقيقي — جاهزة لتصدير PDF أو الطباعة");
+    return;
+  }
   // مواضع خالية فعلياً: تُمسح الورقة موضعاً موضعاً وتُتخطى الأماكن المشغولة بعناصر موجودة أو بنسخ وُضعت للتو
   var occupied = items.slice();
   function collides(nx, ny){
@@ -3207,6 +3319,7 @@ function placeCopies(kind){
 }
 $("psPlace6").addEventListener("click", function(){ placeCopies("6"); });
 $("psPlace8").addEventListener("click", function(){ placeCopies("8"); });
+$("psPlace9").addEventListener("click", function(){ placeCopies("9"); });
 </script>
 <script>
 "use strict";
@@ -3324,7 +3437,7 @@ function placeholderDocxPNG(it){
 }
 async function exportWord(){
   if(!items.length){ toast("الصفحة فارغة — أضف مستمسكاً أولاً"); return; }
-  toast("جارٍ تجهيز ملف Word ‏(DOCX) بالمقاس الحقيقي على A4…");
+  toast("جارٍ تجهيز ملف Word ‏(DOCX) بالمقاس الحقيقي…");
   await new Promise(function(r){ setTimeout(r, 30); });
   try{
     var ps = pageSize();
@@ -3340,7 +3453,7 @@ async function exportWord(){
     }
     var zip = docxZip(buildDocxFiles(data, { w: ps.w, h: ps.h }));
     downloadBlob(new Blob([zip], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), "mustamsakat-" + pageKey + ".docx");
-    toast("تم تنزيل ملف Word — صفحة A4 والصور بمقاساتها ومواضعها الحقيقية بالمليمتر");
+    toast("تم تنزيل ملف Word — الصفحة بمقاس الورقة المختار والصور بمقاساتها ومواضعها الحقيقية بالمليمتر");
   }catch(e){ toast("تعذّر تجهيز ملف Word على هذا الجهاز"); }
 }
 
