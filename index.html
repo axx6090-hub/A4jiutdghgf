@@ -773,7 +773,7 @@
         <button class="ed-btn ps-toggle" data-tool="erase" id="psToolErase">🧽 فرشاة مسح للأبيض</button>
         <button class="ed-btn ps-toggle" data-tool="restore" id="psToolRestore">↺ فرشاة استرجاع</button>
       </div>
-      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — نموذج قصّ قوي (MODNet أولاً ثم RMBG عبر Transformers.js) يعمل على جهازك، وصورتك لا تُرفع لأي مكان.</div>
+      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — نموذج قصّ قوي (MODNet أولاً ثم RMBG عبر Transformers.js) يعمل على جهازك بمدخل ~512px ومهلات تحميل/تشغيل صارمة مع عرض التقدّم، وعند انتهاء المهلة ينتقل تلقائياً للبديل، وصورتك لا تُرفع لأي مكان.</div>
       <div class="ed-sliders">
         <label>حساسية الإزالة <span id="psTolVal">24</span><input type="range" id="psTol" min="6" max="70" value="24"></label>
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
@@ -4107,6 +4107,7 @@ function closePhotoStudio(){
   ps.session++; // إبطال أي مؤقّتات/معالجة معلّقة لهذه الجلسة
   psDrag = null;
   if(typeof segState !== "undefined" && segState) segState.busy = false;
+  var rb = $("psRemoveBg"); if(rb){ rb.disabled = false; rb.textContent = "✦ إزالة الخلفية"; }
   $("photoStudio").classList.remove("open"); ps.open = false;
 }
 $("psCancel").addEventListener("click", closePhotoStudio);
@@ -4251,6 +4252,31 @@ function refreshBgStatus(){
    بإطارها الأصلي على أبيض نقي #FFFFFF — بلا قصّ من أي جهة. */
 var SEG_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747";
 var segState = { inst:null, loadPromise:null, failed:false, busy:false, state:"idle", err:"" };
+/* مهلات صارمة حتى لا يعلّق MODNet الواجهة أبداً: تحميل المكتبة 40s،
+   كل محاولة تحميل نموذج 45s، تحميل النموذج كاملاً 75s، الاستدلال 35s،
+   وMediaPipe ‏30s — ومدخل النموذج يُصغَّر إلى ~512px في أطول ضلع */
+var MATTE_SCRIPT_TIMEOUT_MS = 40000;
+var MATTE_ATTEMPT_TIMEOUT_MS = 45000;
+var MATTE_LOAD_TIMEOUT_MS = 75000;
+var MATTE_INFER_TIMEOUT_MS = 35000;
+var SEG_INFER_TIMEOUT_MS = 30000;
+var MODEL_INPUT_MAX = 512;
+function withTimeout(promise, ms, errCode){
+  var timer = null;
+  var timeoutP = new Promise(function(_, rej){ timer = setTimeout(function(){ rej(new Error(errCode)); }, ms); });
+  return Promise.race([Promise.resolve(promise), timeoutP]).then(function(v){ if(timer) clearTimeout(timer); return v; }, function(e){ if(timer) clearTimeout(timer); throw e; });
+}
+function matteProgress(msg, elapsedSec){
+  var txt = msg + (typeof elapsedSec === "number" ? " — " + elapsedSec + "ث" : "");
+  setSegNote("حالة نموذج فصل الشخص: " + txt);
+  var st = $("psStatus"); if(st && typeof ps !== "undefined" && ps.open) st.textContent = txt;
+}
+function startProgressTicker(label){
+  var t0 = Date.now();
+  matteProgress(label, 0);
+  var iv = setInterval(function(){ matteProgress(label, Math.round((Date.now() - t0) / 1000)); }, 1000);
+  return { stop:function(finalMsg){ clearInterval(iv); if(finalMsg) matteProgress(finalMsg); }, elapsed:function(){ return Math.round((Date.now() - t0) / 1000); } };
+}
 function setSegNote(txt){ var el = $("psSegNote"); if(el) el.textContent = txt; }
 /* حالة النموذج تُعرَض للمستخدم كما هي فعلاً — يُحمَّل/جاهز/يعمل/تعذّر مع
    سببه الحقيقي — فلا يُدّعى «لا اتصال» إلا إذا فشل تحميل الملفات نفسه */
@@ -4263,7 +4289,8 @@ function segErrLabel(code){
     if(md && md !== code) return "تعذّر تحميل نموذج القصّ القوي — السبب الحقيقي: " + md.slice(0, 260);
     return "تعذّر تحميل نموذج القصّ القوي أو مكتبته";
   }
-  if(code.indexOf("matte-timeout") === 0) return "انتهت مهلة نموذج القصّ القوي";
+  if(code.indexOf("matte-load-timeout") === 0) return "انتهت مهلة تحميل نموذج القصّ القوي (" + code + ") — تجاوز التحميل الحدّ الزمني";
+  if(code.indexOf("matte-infer-timeout") === 0 || code.indexOf("matte-timeout") === 0) return "انتهت مهلة تشغيل نموذج القصّ القوي (" + code + ") — تجاوز الاستدلال الحدّ الزمني";
   if(code.indexOf("matte-bad") === 0) return "نموذج القصّ لم يميّز شخصاً واضحاً في هذه الصورة";
   if(code.indexOf("seg-load") === 0 || code.indexOf("Failed to fetch") >= 0 || code.indexOf("NetworkError") >= 0) return "تعذّر تحميل ملفات النموذج";
   if(code.indexOf("seg-timeout") === 0) return "انتهت مهلة تشغيل النموذج";
@@ -4330,7 +4357,7 @@ function loadMatteScript(){
   if(matteState.scriptPromise) return matteState.scriptPromise;
   matteState.scriptPromise = new Promise(function(resolve, reject){
     var done = false;
-    var to = setTimeout(function(){ if(!done){ done = true; reject(new Error("matte-load-timeout")); } }, 60000);
+    var to = setTimeout(function(){ if(!done){ done = true; reject(new Error("matte-load-timeout: script " + MATTE_SCRIPT_TIMEOUT_MS + "ms")); } }, MATTE_SCRIPT_TIMEOUT_MS);
     function ok(){
       if(done) return; done = true; clearTimeout(to);
       if(matteGlobal() && matteGlobal().pipeline) resolve();
@@ -4355,7 +4382,8 @@ function loadMatteScript(){
 function getMatteSegmenter(){
   if(matteState.holder) return Promise.resolve(matteState.holder);
   if(matteState.promise) return matteState.promise;
-  matteState.promise = loadMatteScript().then(function(){
+  var ticker = startProgressTicker("جارٍ تحميل نموذج القصّ القوي (MODNet) على جهازك… لا تغلق النافذة");
+  matteState.promise = withTimeout(loadMatteScript(), MATTE_SCRIPT_TIMEOUT_MS, "matte-load-timeout: script " + MATTE_SCRIPT_TIMEOUT_MS + "ms").then(function(){
     var T = matteGlobal();
     try{
       if(T.env){
@@ -4396,7 +4424,10 @@ function getMatteSegmenter(){
         throw new Error("matte-load: " + matteState.lastError);
       }
       var task = attempts[idx][0], modelId = attempts[idx][1], quant = attempts[idx][2];
-      return Promise.resolve(T.pipeline(task, modelId, { quantized: quant })).then(function(pipe){
+      matteProgress("جارٍ تحميل " + modelId + (quant ? " (مكمّم)" : " (كامل)") + " — محاولة " + (idx + 1) + "/" + attempts.length, ticker.elapsed());
+      var pipeP;
+      try{ pipeP = T.pipeline(task, modelId, { quantized: quant }); }catch(syncErr){ pipeP = Promise.reject(syncErr); }
+      return withTimeout(pipeP, MATTE_ATTEMPT_TIMEOUT_MS, "matte-load-timeout: " + modelId + (quant ? " quantized" : " fp32") + " exceeded " + MATTE_ATTEMPT_TIMEOUT_MS + "ms").then(function(pipe){
         matteState.holder = { seg: pipe, kind: task };
         matteState.modelName = modelId;
         matteState.lastError = "";
@@ -4407,8 +4438,9 @@ function getMatteSegmenter(){
         return tryNext(idx + 1);
       });
     }
-    return tryNext(0);
-  });
+    return withTimeout(tryNext(0), MATTE_LOAD_TIMEOUT_MS, "matte-load-timeout: all models exceeded " + MATTE_LOAD_TIMEOUT_MS + "ms — " + errs.join(" | "));
+  }).then(function(h){ ticker.stop(); return h; }, function(e){ ticker.stop(); throw e; });
+  /* أي فشل أو مهلة يُصفّر الوعد — فلا يبقى وعد معلّق يمنع إعادة المحاولة */
   matteState.promise.then(null, function(){ matteState.promise = null; });
   return matteState.promise;
 }
@@ -4455,20 +4487,20 @@ function matteOutputToMask(output){
   return matteRawToMask(output);
 }
 function segmentWithMatteModel(srcCanvas, tol){
-  var loadTimer = null;
-  var loadP = Promise.race([
-    getMatteSegmenter(),
-    new Promise(function(_, rej){ loadTimer = setTimeout(function(){ rej(new Error("matte-load-timeout")); }, 150000); })
-  ]);
-  return loadP.then(function(holder){
-    if(loadTimer) clearTimeout(loadTimer);
+  /* تحميل بمهلة حقيقية 75s — عند تجاوزها يصل خطأ matte-load-timeout الفعلي
+     إلى removeBgNow فينتقل فوراً إلى MediaPipe ثم المحلي، بلا تعليق */
+  return withTimeout(getMatteSegmenter(), MATTE_LOAD_TIMEOUT_MS, "matte-load-timeout: load exceeded " + MATTE_LOAD_TIMEOUT_MS + "ms").then(function(holder){
+    var ticker = startProgressTicker("نموذج القصّ القوي يعمل على صورتك الآن (مدخل ~512px)…");
     return new Promise(function(resolve, reject){
       var done = false;
-      var to = setTimeout(function(){ if(!done){ done = true; reject(new Error("matte-timeout")); } }, 90000);
-      function finish(out){ if(done) return; done = true; clearTimeout(to); if(out) resolve(out); else reject(new Error("matte-bad-output")); }
-      function fail(e){ if(done) return; done = true; clearTimeout(to); reject(e || new Error("matte-error")); }
+      var to = setTimeout(function(){ if(!done){ done = true; ticker.stop(); reject(new Error("matte-infer-timeout: inference exceeded " + MATTE_INFER_TIMEOUT_MS + "ms")); } }, MATTE_INFER_TIMEOUT_MS);
+      function finish(out){ if(done) return; done = true; clearTimeout(to); ticker.stop(); if(out) resolve(out); else reject(new Error("matte-bad-output")); }
+      function fail(e){ if(done) return; done = true; clearTimeout(to); ticker.stop(); reject(e || new Error("matte-error")); }
       var iw = srcCanvas.width, ih = srcCanvas.height;
-      var sc = Math.min(1, 1024 / Math.max(iw, ih));
+      /* تصغير مدخل النموذج إلى ~512px في أطول ضلع: أسرع بكثير على الهاتف
+         ويمنع تجميد الخيط الرئيسي؛ القناع الناتج يُرفع للدقة الكاملة
+         داخل segComposite كما كان */
+      var sc = Math.min(1, MODEL_INPUT_MAX / Math.max(iw, ih));
       var ic = document.createElement("canvas");
       ic.width = Math.max(2, Math.round(iw * sc)); ic.height = Math.max(2, Math.round(ih * sc));
       ic.getContext("2d").drawImage(srcCanvas, 0, 0, ic.width, ic.height);
@@ -4482,9 +4514,14 @@ function segmentWithMatteModel(srcCanvas, tol){
           var maskCv = null;
           try{ maskCv = matteOutputToMask(output); }catch(e){}
           if(!maskCv){ finish(null); return; }
-          var out = null;
-          try{ out = segComposite(srcCanvas, maskCv, tol); }catch(e){}
-          finish(out);
+          /* إفساح إطار للواجهة قبل التركيب الثقيل حتى تُرسَم حالة التقدّم */
+          matteProgress("جارٍ تركيب النتيجة وتنظيف الحواف…");
+          setTimeout(function(){
+            if(done) return;
+            var out = null;
+            try{ out = segComposite(srcCanvas, maskCv, tol); }catch(e){}
+            finish(out);
+          }, 30);
         }, fail);
       }, fail);
     });
@@ -4752,26 +4789,27 @@ function segComposite(srcCanvas, maskImg, tol){
   return out;
 }
 function segmentWithModel(srcCanvas, tol){
-  return getSegmenter().then(function(inst){
+  return withTimeout(getSegmenter(), 25000, "seg-load-timeout: MediaPipe load exceeded 25000ms").then(function(inst){
+    var ticker = startProgressTicker("نموذج MediaPipe يعمل على صورتك الآن (مدخل ~512px)…");
     return new Promise(function(resolve, reject){
       var done = false;
-      var to = setTimeout(function(){ if(!done){ done = true; reject(new Error("seg-timeout")); } }, 45000);
+      var to = setTimeout(function(){ if(!done){ done = true; ticker.stop(); reject(new Error("seg-timeout: inference exceeded " + SEG_INFER_TIMEOUT_MS + "ms")); } }, SEG_INFER_TIMEOUT_MS);
       inst.onResults(function(results){
-        if(done) return; done = true; clearTimeout(to);
+        if(done) return; done = true; clearTimeout(to); ticker.stop();
         try{
           var out = (results && results.segmentationMask) ? segComposite(srcCanvas, results.segmentationMask, tol) : null;
           if(out) resolve(out); else reject(new Error("seg-bad-mask"));
         }catch(e){ reject(e); }
       });
       var iw = srcCanvas.width, ih = srcCanvas.height;
-      var sc = Math.min(1, 1024 / Math.max(iw, ih));
+      var sc = Math.min(1, MODEL_INPUT_MAX / Math.max(iw, ih));
       var ic = document.createElement("canvas");
       ic.width = Math.max(2, Math.round(iw * sc)); ic.height = Math.max(2, Math.round(ih * sc));
       ic.getContext("2d").drawImage(srcCanvas, 0, 0, ic.width, ic.height);
       var sent;
       try{ sent = inst.send({ image: ic }); }
-      catch(e){ if(!done){ done = true; clearTimeout(to); reject(e); } return; }
-      if(sent && sent.catch) sent.catch(function(e){ if(!done){ done = true; clearTimeout(to); reject(e); } });
+      catch(e){ if(!done){ done = true; clearTimeout(to); ticker.stop(); reject(e); } return; }
+      if(sent && sent.catch) sent.catch(function(e){ if(!done){ done = true; clearTimeout(to); ticker.stop(); reject(e); } });
     });
   });
 }
@@ -4794,35 +4832,56 @@ function removeBgNow(auto){
   var session = ps.session;
   var tol = parseInt($("psTol").value, 10) || 24;
   segState.busy = true;
+  var btn = $("psRemoveBg");
+  var btnLabel = btn ? btn.textContent : "";
+  if(btn){ btn.disabled = true; btn.textContent = "⏳ جارٍ الإزالة…"; }
+  function releaseBtn(){ segState.busy = false; if(btn){ btn.disabled = false; btn.textContent = btnLabel || "✦ إزالة الخلفية"; } }
+  /* حارس شامل: حتى لو علّق أي وعد داخلي، تُحرَّر الواجهة بعد 120s كحدّ أقصى
+     ويُنتقَل للمحلي — لا تبقى الواجهة معلّقة 10 دقائق أبداً */
+  var watchdogFired = false;
+  var watchdog = setTimeout(function(){
+    watchdogFired = true;
+    if(!ps.open || ps.session !== session) return;
+    releaseBtn();
+    $("psStatus").textContent = "انتهت المهلة الكلية (matte-load-timeout / seg-timeout) — جارٍ الإزالة بالوضع المحلي…";
+    runHeuristicBg(auto, session);
+  }, 120000);
+  function doneWatch(){ clearTimeout(watchdog); }
   pushUndo();
   /* الطبقة الأولى: نموذج القصّ القوي (MODNet ثم RMBG) */
   showMatteState(matteState.holder ? "running" : "loading");
-  $("psStatus").textContent = matteState.holder ? "جارٍ فصل الشخص بنموذج القصّ القوي على جهازك…" : "جارٍ تجهيز نموذج القصّ القوي على جهازك…";
+  $("psStatus").textContent = matteState.holder ? "جارٍ فصل الشخص بنموذج القصّ القوي على جهازك (مدخل ~512px)…" : "جارٍ تجهيز نموذج القصّ القوي على جهازك…";
   segmentWithMatteModel(ps.work, tol).then(function(outCanvas){
+    doneWatch(); if(watchdogFired) return; releaseBtn();
     showMatteState("ready");
     applySegResult(outCanvas, session, auto, "القصّ القوي (" + (matteState.modelName || "MODNet") + ")");
   }, function(matteErr){
-    if(!ps.open || ps.session !== session || !ps.work){ segState.busy = false; return; }
-    /* الطبقة الثانية: MediaPipe — يُعرَض سبب تعذّر الطبقة الأولى الحقيقي */
+    if(watchdogFired) return;
+    if(!ps.open || ps.session !== session || !ps.work){ doneWatch(); releaseBtn(); return; }
+    /* الطبقة الثانية: MediaPipe — يُعرَض سبب تعذّر الطبقة الأولى الحقيقي،
+       بما فيه خطأ المهلة الفعلي (matte-load-timeout / matte-infer-timeout) */
     var mcode = (matteErr && matteErr.message) || "";
     matteState.failed = true;
     showMatteState("error", mcode);
     showSegState(segState.inst ? "running" : "loading");
     $("psStatus").textContent = "تعذّر نموذج القصّ القوي (" + segErrLabel(mcode) + ") — جارٍ المحاولة بنموذج MediaPipe على جهازك…";
     segmentWithModel(ps.work, tol).then(function(outCanvas2){
+      doneWatch(); if(watchdogFired) return; releaseBtn();
       applySegResult(outCanvas2, session, auto, "فصل الشخص (MediaPipe)");
     }, function(err){
-      segState.busy = false;
+      doneWatch(); releaseBtn();
+      if(watchdogFired) return;
       if(!ps.open || ps.session !== session || !ps.work) return;
       /* الطبقة الثالثة: المحرّك المحلي — والفشل لا يلتصق بالجلسة: الصورة
          التالية أو إعادة ضغط «إزالة الخلفية» تحاول النماذج من جديد */
       var code = (err && err.message) || "";
       if(code.indexOf("seg-load") === 0) segState.failed = true;
       showSegState("error", code);
-      $("psStatus").textContent = "تعذّر النموذجان (" + segErrLabel(code) + ") — جارٍ الإزالة بالوضع المحلي…";
+      $("psStatus").textContent = "تعذّر النموذجان (" + segErrLabel(code) + "؛ وسبق: " + segErrLabel(mcode) + ") — جارٍ الإزالة بالوضع المحلي…";
       runHeuristicBg(auto, session);
     });
   });
+  /* applySegResult يصفّر busy بنفسه — نزامن حالة الزر معه عبر releaseBtn أعلاه */
 }
 /* محرّك الإزالة المحلي (احتياطي عند غياب النموذج) — المنطق كما كان بلا تغيير */
 function runHeuristicBg(auto, session){
