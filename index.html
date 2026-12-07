@@ -2673,8 +2673,8 @@ $("tplImportInput").addEventListener("change", function(){
 <script>
 "use strict";
 /* =========================================================
-   استوديو صور المعاملات — إزالة خلفية محلية إلى أبيض نقي #FFFFFF،
-   تلبيس قاط مرسوم برمجياً، ومقاسا «6 صور» و«8 صور» بدقة 600dpi.
+   استوديو صور المعاملات — إزالة خلفية محلية إلى أبيض نقي #FFFFFF
+   (الصورة كاملة كما هي، بلا قصّ ولا قاط)، ومقاسات الصور بدقة 600dpi.
    كل المعالجة محلية، وملفات PNG بدون ضغط فقدان.
    === BGPURE-BEGIN === (دوال نقية قابلة للاختبار)
    ========================================================= */
@@ -2685,25 +2685,36 @@ function bgRefColor(data, w, h){
   return [r/n, g/n, b/n];
 }
 function bgBorderClusters(data, w, h){
-  // ألوان الخلفية من الحدّ العلوي وربعَي الجانبين العلويين فقط — لا من الأسفل أبداً:
-  // جسم الشخص وأكتافه يلامسان الحدّ السفلي عادة، فلو أُخذ لونهما كـ«خلفية» لابتلع الفيضُ الجسمَ كله.
-  // وتُسقَط العناقيد النادرة (شعر يلامس الأعلى مثلاً) فلا تُحسب خلفية
+  // ألوان الخلفية من محيط الصورة: الحدّ العلوي والجانبان كاملان، والأسفل من الزاويتين فقط.
+  // لكل عنقود «مصدر» عيّناته: عنقود لا يظهر إلا في زاويتي الأسفل (جسم الشخص غالباً)
+  // لا يُحسب خلفية، وعنقود داكن مصدره الأعلى فقط (شعر يلامس الأعلى غالباً) لا يُحسب أيضاً
   var step = Math.max(1, Math.floor((w + h) / 450));
-  var offs = [], x, y, sideH = Math.floor(h * 0.30);
-  for(x=0;x<w;x+=step){ offs.push(x*4); }
-  for(y=0;y<sideH;y+=step){ offs.push((y*w)*4); offs.push((y*w+w-1)*4); }
+  var offs = [], x, y;
+  for(x=0;x<w;x+=step){ offs.push({o:x*4, s:0}); }
+  for(y=0;y<h;y+=step){ offs.push({o:(y*w)*4, s:1}); offs.push({o:(y*w+w-1)*4, s:1}); }
+  var cw = Math.floor(w * 0.24);
+  for(x=0;x<cw;x+=step){ offs.push({o:((h-1)*w+x)*4, s:2}); offs.push({o:((h-1)*w+(w-1-x))*4, s:2}); }
   var clusters = [];
-  for(var s=0;s<offs.length;s++){
-    var o = offs[s], r = data[o], g = data[o+1], b = data[o+2], found = -1;
+  for(var s2=0;s2<offs.length;s2++){
+    var o = offs[s2].o, src = offs[s2].s, r = data[o], g = data[o+1], b = data[o+2], found = -1;
     for(var c=0;c<clusters.length;c++){
       var cl = clusters[c], dr = r-cl.r, dg = g-cl.g, db = b-cl.b;
       if(dr*dr + dg*dg + db*db < 42*42){ found = c; break; }
     }
-    if(found < 0){ if(clusters.length < 14) clusters.push({r:r, g:g, b:b, n:1}); }
-    else { var cc = clusters[found]; cc.n++; cc.r += (r-cc.r)/cc.n; cc.g += (g-cc.g)/cc.n; cc.b += (b-cc.b)/cc.n; }
+    if(found < 0){ if(clusters.length < 16) clusters.push({r:r, g:g, b:b, n:1, side:(src===1?1:0), bot:(src===2?1:0)}); }
+    else { var cc = clusters[found]; cc.n++; if(src===1) cc.side++; if(src===2) cc.bot++;
+           cc.r += (r-cc.r)/cc.n; cc.g += (g-cc.g)/cc.n; cc.b += (b-cc.b)/cc.n; }
   }
-  var minN = Math.max(3, Math.round(offs.length * 0.04));
-  var kept = clusters.filter(function(cl){ return cl.n >= minN; });
+  var total = offs.length;
+  var kept = clusters.filter(function(cl){
+    if(cl.n - cl.bot >= Math.max(3, Math.round(total * 0.02))) return true;
+    if(cl.side >= 3 && cl.n >= Math.max(3, Math.round(total * 0.03))) return true;
+    return false;
+  });
+  kept = kept.filter(function(cl){
+    if(Math.max(cl.r, cl.g, cl.b) < 70 && (cl.side + cl.bot) < cl.n * 0.3) return false;
+    return true;
+  });
   if(kept.length) clusters = kept;
   return clusters;
 }
@@ -2716,76 +2727,146 @@ function bgClusterDist2(clusters, data, o){
   }
   return best;
 }
+function bgSkinLike(r, g, b){
+  // نطاق البشرة المعروف في YCbCr — يُستخدم لحماية الوجه من الإزالة فقط
+  var cb = 128 - 0.169*r - 0.331*g + 0.5*b;
+  var cr = 128 + 0.5*r - 0.419*g - 0.081*b;
+  return r > 60 && cb >= 74 && cb <= 130 && cr >= 130 && cr <= 176;
+}
+function bgSkinStrong(r, g, b){
+  // بشرة حقيقية للقياس فقط: نطاق YCbCr وحُمرة واضحة (R-B) — الجدران الباهتة
+  // تقع في نطاق YCbCr أيضاً لكن حُمرتها ضعيفة فلا تُحسب بشرة هنا
+  return bgSkinLike(r, g, b) && (r - b) >= 30;
+}
 function bgRemovePure(data, w, h, tol){
   var n = w*h;
-  var clusters = bgBorderClusters(data, w, h);
+  /* ١) نسخة تحليل مصغّرة (≤900px) تُبنى بأخذ عيّنة من مركز كل خلية ثم تمريرتَي تنعيم:
+        نسيج الستارة والفراش وطيّات الجدار يذوب فيها، فيعبر الفيضُ الخلفيةَ المتدرّجة
+        بدل أن يقف عند كل اختلاف لوني صغير */
+  var k = Math.min(1, 900 / Math.max(w, h));
+  var aw = Math.max(2, Math.round(w*k)), ah = Math.max(2, Math.round(h*k)), an = aw*ah;
+  var sm = new Float32Array(an*3), ax, ay, i;
+  for(ay=0; ay<ah; ay++){
+    var sy = Math.min(h-1, Math.floor((ay + 0.5) / k));
+    for(ax=0; ax<aw; ax++){
+      var sx = Math.min(w-1, Math.floor((ax + 0.5) / k));
+      var so = (sy*w + sx)*4, to = (ay*aw + ax)*3;
+      sm[to] = data[so]; sm[to+1] = data[so+1]; sm[to+2] = data[so+2];
+    }
+  }
+  var smO = new Float32Array(sm); // النسخة الأصلية بلا تنعيم — لقياس القفزات اللونية عند الحوافّ فقط
+  for(var pass=0; pass<2; pass++){
+    var bl = new Float32Array(sm);
+    for(ay=0; ay<ah; ay++) for(ax=0; ax<aw; ax++){
+      var sr=0, sg=0, sb=0, cnt=0;
+      for(var dy=-1; dy<=1; dy++){ var yy = ay+dy; if(yy<0 || yy>=ah) continue;
+        for(var dx=-1; dx<=1; dx++){ var xx = ax+dx; if(xx<0 || xx>=aw) continue;
+          var bo = (yy*aw + xx)*3; sr += bl[bo]; sg += bl[bo+1]; sb += bl[bo+2]; cnt++;
+        }
+      }
+      var oo2 = (ay*aw + ax)*3; sm[oo2] = sr/cnt; sm[oo2+1] = sg/cnt; sm[oo2+2] = sb/cnt;
+    }
+  }
+  // نسخة RGBA من المصغّرة لإعادة استخدام دوال العناقيد نفسها
+  var smData = new Uint8ClampedArray(an*4);
+  for(i=0;i<an;i++){ smData[i*4] = sm[i*3]; smData[i*4+1] = sm[i*3+1]; smData[i*4+2] = sm[i*3+2]; smData[i*4+3] = 255; }
+  var clusters = bgBorderClusters(smData, aw, ah);
   if(!clusters.length) clusters = [{r:255, g:255, b:255, n:1}];
-  var tolD = tol * 3.6, tolD2 = tolD*tolD;
-  // حارس الإضاءة: بكسل أغمق بكثير من كل ألوان الحدود لا يمكن أن يكون خلفية (يحمي الشعر الأسود والملابس الداكنة)
-  var bgMinV = Infinity;
-  clusters.forEach(function(cl){ var v = Math.max(cl.r, cl.g, cl.b); if(v < bgMinV) bgMinV = v; });
-  function distBgGuarded(o){
-    var v = Math.max(data[o], data[o+1], data[o+2]);
-    if(v < bgMinV - 60) return Infinity;
-    return bgClusterDist2(clusters, data, o);
+  // مسافة كل بكسل تحليل إلى أقرب لون خلفية حدودي
+  var distS = new Float32Array(an);
+  for(i=0;i<an;i++) distS[i] = bgClusterDist2(clusters, smData, i*4);
+  /* ٢) فيض موقوف عند الحوافّ ينطلق من الأعلى والجانبين وزاويتي الأسفل فقط
+        (وسط الأسفل جسم الشخص — لا يُزرع منه شيء):
+        - منطقة واثقة: قريب من لون خلفية حدودي (≤ T1)، لكن العبور إليها من جارٍ
+          مقبول يشترط ألا تكون قفزة لونية حادّة — فلا يقفز الفيض عبر حدّ الشخص.
+        - منطقة ممتدّة: أبعد (≤ T2) لا تُعبر إلا بخطوة لونية صغيرة من بكسل مقبول —
+          فيعبر تدرّج الجدار والظلّ مهما امتدّ، ويقف عند الحوافّ الحادّة.
+        - حماية المقدمة: البشرة القوية (حمرة واضحة) لا تُزال إلا بمطابقة شبه تامة
+          للون حدودي وبخطوة صغيرة، والبشرة الخفيفة بحدّ أوسع قليلاً، والداكن جداً
+          (شعر/لحية) لا يُزال إلا إن طابق لوناً حدودياً داكناً فعلاً وبخطوة صغيرة */
+  var T1 = tol * 3.6, T1sq = T1*T1, T2sq = Math.pow(T1 * 2.1, 2);
+  var stepMax = Math.max(20, Math.min(64, tol * 1.7)), stepSq = stepMax*stepMax;
+  var stepHardSq = Math.pow(Math.max(56, tol * 2.2), 2);
+  function protCutSq(idx){
+    var o = idx*3, r = sm[o], g = sm[o+1], b = sm[o+2];
+    if(bgSkinLike(r, g, b)) return Math.pow(T1 * ((r - b) >= 42 ? 0.30 : 0.55), 2);
+    if(Math.max(r, g, b) < 64) return Math.pow(T1 * 0.45, 2);
+    return -1;
   }
+  var maskS = new Uint8Array(an), stack = new Int32Array(an), sp = 0;
+  function stepFrom(idx, fromIdx){
+    // القفزة تُقاس على الأصل غير المنعّم: التنعيم يحوّل حدّ الشخص الحادّ إلى منحدر
+    // متدرّج يعبره الفيض، أما على الأصل فيبقى الحدّ قفزة واحدة كبيرة تقف عندها الإزالة
+    var io = idx*3, fo = fromIdx*3;
+    var dr = smO[io]-smO[fo], dg = smO[io+1]-smO[fo+1], db = smO[io+2]-smO[fo+2];
+    return dr*dr + dg*dg + db*db;
+  }
+  function tryPushS(idx, fromIdx){
+    if(maskS[idx]) return;
+    var d2 = distS[idx];
+    if(d2 > T2sq) return;
+    var cut = protCutSq(idx);
+    if(cut >= 0){
+      if(d2 > cut) return;
+      if(fromIdx >= 0 && stepFrom(idx, fromIdx) > stepSq) return;
+    } else if(d2 > T1sq){
+      if(fromIdx < 0) return;
+      if(stepFrom(idx, fromIdx) > stepSq) return;
+    } else if(fromIdx >= 0 && stepFrom(idx, fromIdx) > stepHardSq){
+      return;
+    }
+    maskS[idx] = 1; stack[sp++] = idx;
+  }
+  var x, y;
+  for(x=0;x<aw;x++) tryPushS(x, -1);
+  for(y=0;y<ah;y++){ tryPushS(y*aw, -1); tryPushS(y*aw+aw-1, -1); }
+  /* لا زرع من زاويتي الأسفل إطلاقاً: جسم الشخص يبلغ الزاويتين غالباً فيُزرع قماشه
+     «خلفيةً واثقة» بلا أي فحص قفزة. خلفية الزاويتين الحقيقية يصلها الفيض امتداداً
+     من الجانبين مع فحص القفزة، فتصل الفراشة ولا يدخل القماش */
+  while(sp>0){
+    i = stack[--sp]; x = i % aw; y = (i / aw)|0;
+    if(x>0) tryPushS(i-1, i);
+    if(x<aw-1) tryPushS(i+1, i);
+    if(y>0) tryPushS(i-aw, i);
+    if(y<ah-1) tryPushS(i+aw, i);
+  }
+  /* ٣) قياسات صادقة على نسخة التحليل قبل أي إخراج: كم من المحيط المتوقّع خلفيةً
+        (الأعلى والجانبان وزاويتا الأسفل — لا وسط الأسفل حيث الجسم) صار أبيض؟
+        وكم من بكسلات البشرة مُسّ؟ */
+  var skinTot = 0, skinGone = 0, bgS = 0, bodyTot = 0, bodyGone = 0;
+  var zx0 = Math.floor(aw * 0.27), zx1 = Math.ceil(aw * 0.73), zy0 = Math.floor(ah * 0.08), zy1 = Math.ceil(ah * 0.55);
+  var bx0 = Math.floor(aw * 0.25), bx1 = Math.ceil(aw * 0.75), by0 = Math.floor(ah * 0.75);
+  for(i=0;i<an;i++){
+    if(maskS[i]) bgS++;
+    var ix = i % aw, iy = (i / aw)|0;
+    if(ix >= zx0 && ix < zx1 && iy >= zy0 && iy < zy1 && bgSkinStrong(sm[i*3], sm[i*3+1], sm[i*3+2])){
+      skinTot++; if(maskS[i]) skinGone++;
+    }
+    // منطقة الجسم: وسط الأسفل — في صور المعاملات هي جسم الشخص وملابسه دائماً تقريباً،
+    // فإزالة معظمها تعني أن الفيض ابتلع الشخص لا الخلفية
+    if(ix >= bx0 && ix < bx1 && iy >= by0){ bodyTot++; if(maskS[i]) bodyGone++; }
+  }
+  var perW = 0, perT = 0;
+  function perim(idx){
+    perT++;
+    var o = idx*4;
+    if(maskS[idx] || (smData[o] >= 245 && smData[o+1] >= 245 && smData[o+2] >= 245)) perW++;
+  }
+  for(x=0;x<aw;x++) perim(x);
+  for(y=1;y<ah;y++){ perim(y*aw); perim(y*aw+aw-1); }
+  var stats = {
+    borderWhite: perT ? perW/perT : 0,
+    skinFrac: skinTot ? skinGone/skinTot : 0,
+    bodyFrac: bodyTot ? bodyGone/bodyTot : 0,
+    fgFrac: 1 - bgS/an
+  };
+  /* ٤) الإخراج بالدقة الكاملة: القناع يُرفع لأبعاد المصدر، الخلفية أبيض نقي #FFFFFF،
+        وتنعيم خفيف لحواف المقدمة الملاصقة فقط (لا يأكل الشعر ولا الوجه) */
   var mask = new Uint8Array(n);
-  var stack = new Int32Array(n), sp = 0;
-  function tryPush(i){
-    if(!mask[i] && distBgGuarded(i*4) <= tolD2){ mask[i]=1; stack[sp++]=i; }
+  for(y=0;y<h;y++){
+    var my = Math.min(ah-1, Math.floor(y*k));
+    for(x=0;x<w;x++) mask[y*w+x] = maskS[my*aw + Math.min(aw-1, Math.floor(x*k))];
   }
-  var x, y, i;
-  for(x=0;x<w;x++){ tryPush(x); tryPush((h-1)*w+x); }
-  for(y=0;y<h;y++){ tryPush(y*w); tryPush(y*w+w-1); }
-  while(sp>0){
-    i = stack[--sp]; x = i % w; y = (i / w)|0;
-    if(x>0) tryPush(i-1);
-    if(x<w-1) tryPush(i+1);
-    if(y>0) tryPush(i-w);
-    if(y<h-1) tryPush(i+w);
-  }
-  // ملء الثقوب: أي «خلفية» محاطة بالمقدمة ولا تتصل بحدود الصورة هي جزيرة داخلية → تبقى مقدمة (يمنع تنقيط الوجه والشعر)
-  var reach = new Uint8Array(n); sp = 0;
-  function pushReach(j){ if(mask[j] && !reach[j]){ reach[j]=1; stack[sp++]=j; } }
-  for(x=0;x<w;x++){ pushReach(x); pushReach((h-1)*w+x); }
-  for(y=0;y<h;y++){ pushReach(y*w); pushReach(y*w+w-1); }
-  while(sp>0){
-    i = stack[--sp]; x = i % w; y = (i / w)|0;
-    if(x>0) pushReach(i-1);
-    if(x<w-1) pushReach(i+1);
-    if(y>0) pushReach(i-w);
-    if(y<h-1) pushReach(i+w);
-  }
-  for(i=0;i<n;i++) if(mask[i] && !reach[i]) mask[i] = 0;
-  /* تمريرة البقايا الرمادية: جدارٌ في ظلّ أو إضاءة غير مستوية يتدرّج لونه ببطء فيبتعد عن
-     ألوان حدود الصورة ويقف الفيضُ الأول دونه، فتبقى بقع رمادية خلف الشخص. هنا فيض ثانٍ
-     «متسلسل»: ينطلق من قناع الخلفية الحالي ويعبر إلى الجار فقط إن كان قريباً لونياً من
-     البكسل الذي جاء منه (خطوة صغيرة) — فيعبر التدرّج مهما امتدّ، ولا يعبر حدّاً حادّاً
-     نحو الشخص. وشروط إضافية على كل خطوة: قريب من الرمادي (انحراف لوني صغير)، مشرق،
-     وضمن مسافة معقولة من عناقيد الخلفية، وحارس الإظلام في distBgGuarded يحمي الشعر
-     والملابس الداكنة، والبشرة ملوّنة فانحرافها أكبر من الحدّ — فلا يُمسّ الشخص نفسه */
-  var growD2 = Math.pow(tolD * 2.3, 2), stepD2 = Math.pow(tol * 1.25, 2);
-  sp = 0;
-  for(i=0;i<n;i++) if(mask[i]) stack[sp++] = i;
-  function tryChain(j, fromO){
-    if(mask[j]) return;
-    var jo = j*4, rg = data[jo], gg = data[jo+1], bg2 = data[jo+2];
-    var mxg = Math.max(rg, gg, bg2), mng = Math.min(rg, gg, bg2);
-    if(mxg - mng > 32 || mng < 100) return;
-    if(distBgGuarded(jo) > growD2) return;
-    var dr = rg - data[fromO], dg = gg - data[fromO+1], db = bg2 - data[fromO+2];
-    if(dr*dr + dg*dg + db*db > stepD2) return;
-    mask[j] = 1; stack[sp++] = j;
-  }
-  while(sp>0){
-    i = stack[--sp]; x = i % w; y = (i / w)|0;
-    var io = i*4;
-    if(x>0) tryChain(i-1, io);
-    if(x<w-1) tryChain(i+1, io);
-    if(y>0) tryChain(i-w, io);
-    if(y<h-1) tryChain(i+w, io);
-  }
-  // الإخراج: الخلفية أبيض نقي #FFFFFF خالص، وتنعيم خفيف جداً لحواف المقدمة الملاصقة فقط (لا يأكل الشعر)
   var out = new Uint8ClampedArray(data), bgCount = 0;
   for(i=0;i<n;i++){
     var oo = i*4;
@@ -2794,8 +2875,8 @@ function bgRemovePure(data, w, h, tol){
       x = i % w; y = (i / w)|0;
       var nearBg = (x>0 && mask[i-1]) || (x<w-1 && mask[i+1]) || (y>0 && mask[i-w]) || (y<h-1 && mask[i+w]);
       if(nearBg){
-        var d = Math.sqrt(distBgGuarded(oo));
-        var blend = Math.max(0, Math.min(1, (tolD*1.45 - d) / (tolD*0.7))) * 0.45;
+        var d = Math.sqrt(bgClusterDist2(clusters, data, oo));
+        var blend = Math.max(0, Math.min(1, (T1*1.45 - d) / (T1*0.7))) * 0.45;
         if(blend > 0){
           out[oo]   += (255 - out[oo])   * blend;
           out[oo+1] += (255 - out[oo+1]) * blend;
@@ -2805,7 +2886,7 @@ function bgRemovePure(data, w, h, tol){
       out[oo+3] = 255;
     }
   }
-  return { data: out, mask: mask, bgCount: bgCount };
+  return { data: out, mask: mask, bgCount: bgCount, stats: stats };
 }
 /* === BGPURE-END === */
 
@@ -2954,6 +3035,23 @@ function pushUndo(){
     ps.redoStack = [];
   }catch(e){}
 }
+/* حالة الخلفية الحقيقية من محيط اللوحة الحالية — تُستدعى بعد التراجع/الإعادة/المسح
+   بالفرشاة فلا تبقى رسالة «نجاح» قديمة تكذب على ما يراه المستخدم الآن */
+function refreshBgStatus(){
+  if(!ps.work) return;
+  var W = ps.work.width, H = ps.work.height, ctx = ps.work.getContext("2d");
+  var white = 0, tot = 0;
+  function scan(img){
+    var d = img.data;
+    for(var o=0; o<d.length; o+=4){ tot++; if(d[o] >= 250 && d[o+1] >= 250 && d[o+2] >= 250) white++; }
+  }
+  try{
+    scan(ctx.getImageData(0, 0, W, 1));
+    scan(ctx.getImageData(0, 0, 1, H)); scan(ctx.getImageData(W-1, 0, 1, H));
+  }catch(e){ return; }
+  var f = tot ? white/tot : 0;
+  $("psStatus").textContent = f >= 0.97 ? "✓ الخلفية أبيض نقي #FFFFFF" : (f >= 0.5 ? "الخلفية بيضاء جزئياً" : "");
+}
 function removeBgNow(auto){
   if(!ps.work) return;
   pushUndo();
@@ -2968,28 +3066,40 @@ function removeBgNow(auto){
       imgData.data.set(snap.data);
       var res = bgRemovePure(imgData.data, W, H, tolVal);
       imgData.data.set(res.data);
-      return { imgData: imgData, removed: res.bgCount, fgFrac: 1 - res.bgCount / (W * H) };
+      return { imgData: imgData, st: res.stats };
     }
-    /* إزالة بسيطة ومحافظة: فيض من حدود الصورة فقط، بلا أي قناع أو قصّ.
-       وإن تجاوزت الإزالة 65% من الصورة فهي غير آمنة — تُرفض وتبقى الصورة كما هي كاملة */
-    function sane(a){ return a.fgFrac >= 0.35; }
-    var att = attempt(tol);
-    if(!sane(att)){
-      var att2 = attempt(Math.max(8, Math.round(tol * 0.5)));
-      if(sane(att2)) att = att2;
-      else {
-        ctx.putImageData(snap, 0, 0);
-        $("psStatus").textContent = "⚠ لم تُزل الخلفية — أُبقيت الصورة كما هي";
-        toast("أُبقيت الصورة كما هي");
-        updatePsView();
-        return;
-      }
+    /* جرّب حساسية المستخدم ثم أعلى ثم أخفض، واختر أول نتيجة آمنة ومكتملة.
+       «آمنة» = لم تمسّ البشرة إلا نادراً وبقيت المقدمة بحجم معقول؛
+       «مكتملة» = 97% على الأقل من محيط الصورة صار أبيض فعلاً — بلا ادّعاء نجاح كاذب */
+    function dmgOK(st){ return st.skinFrac <= 0.10 && st.bodyFrac <= 0.25 && st.fgFrac >= 0.12 && st.fgFrac <= 0.90; }
+    var cands = [tol];
+    [Math.min(70, Math.round(tol * 1.7)), Math.min(70, Math.round(tol * 2.9)), Math.max(6, Math.round(tol * 0.5))]
+      .forEach(function(v){ if(cands.indexOf(v) < 0) cands.push(v); });
+    var best = null, bestPartial = null;
+    for(var ci=0; ci<cands.length; ci++){
+      var a = attempt(cands[ci]);
+      if(!dmgOK(a.st)) continue;
+      if(a.st.borderWhite >= 0.97){ best = a; break; }
+      if(!bestPartial || a.st.borderWhite > bestPartial.st.borderWhite) bestPartial = a;
     }
-    ctx.putImageData(att.imgData, 0, 0);
+    var chosen = best || (bestPartial && bestPartial.st.borderWhite >= 0.80 ? bestPartial : null);
+    if(!chosen){
+      ctx.putImageData(snap, 0, 0);
+      $("psStatus").textContent = "⚠ لم تُزل الخلفية — أُبقيت الصورة كما هي";
+      if(!auto) toast("أُبقيت الصورة كما هي");
+      updatePsView();
+      return;
+    }
+    ctx.putImageData(chosen.imgData, 0, 0);
     /* الصورة تبقى بإطارها الكامل دائماً: لا تأطير تلقائي ولا قصّ — المستخدم يختار القياس فقط */
     ps.view = { cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 };
-    $("psStatus").textContent = "✓ الخلفية الآن أبيض نقي #FFFFFF";
-    if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
+    if(best){
+      $("psStatus").textContent = "✓ الخلفية أبيض نقي #FFFFFF";
+      if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
+    } else {
+      $("psStatus").textContent = "أُزيلت الخلفية جزئياً — زِد الحساسية أو امسح الباقي بالفرشاة";
+      if(!auto) toast("أُزيلت الخلفية جزئياً");
+    }
     updatePsView();
   }, 40);
 }
@@ -3037,7 +3147,7 @@ $("psFrame").addEventListener("pointermove", function(e){
   if(!psDrag) return;
   paintAt(e);
 });
-$("psFrame").addEventListener("pointerup", function(){ psDrag = null; });
+$("psFrame").addEventListener("pointerup", function(){ if(psDrag){ psDrag = null; refreshBgStatus(); } });
 $("psFrame").addEventListener("pointercancel", function(){ psDrag = null; });
 $("psBeforeBtn").addEventListener("click", function(){
   var bf = $("psBefore");
@@ -3052,6 +3162,7 @@ $("psUndo").addEventListener("click", function(){
   ps.redoStack.push(ctx.getImageData(0, 0, ps.work.width, ps.work.height));
   ctx.putImageData(ps.undoStack.pop(), 0, 0);
   updatePsView();
+  refreshBgStatus();
 });
 $("psRedo").addEventListener("click", function(){
   if(!ps.redoStack.length){ toast("لا يوجد إجراء لإعادته"); return; }
@@ -3059,6 +3170,7 @@ $("psRedo").addEventListener("click", function(){
   ps.undoStack.push(ctx.getImageData(0, 0, ps.work.width, ps.work.height));
   ctx.putImageData(ps.redoStack.pop(), 0, 0);
   updatePsView();
+  refreshBgStatus();
 });
 
 function setPsSize(k){
