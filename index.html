@@ -4330,12 +4330,34 @@ function segComposite(srcCanvas, maskImg, tol){
   var useAlpha = !(covCh >= 0.02 && covCh <= 0.985) && covAl >= 0.02 && covAl <= 0.985;
   var coverage = useAlpha ? covAl : covCh;
   if(coverage < 0.02 || coverage > 0.985) return null;
-  var lo = cutoff - 0.22, hi = cutoff + 0.22;
-  for(var i=0;i<px.length;i+=4){
+  /* حافة ضيّقة فقط (±0.09): الحافة الواسعة القديمة (±0.22) كانت تجعل كل
+     بكسل احتمالُه متوسطاً شبهَ شفاف، فتمتزج ألوان الشخص بالأبيض ويظهر
+     شبحياً باهتاً حتى في قلبه. وبعدها «تثبيت الداخل»: فيضٌ من حدود الصورة
+     عبر البكسلات شبه الشفافة يحدّد الخلفية الحقيقية، وكل ما عداها — داخل
+     الشخص كاملاً — يصير معتماً 100% بألوانه الأصلية كما هي */
+  var lo = cutoff - 0.09, hi = cutoff + 0.09;
+  var alpha0 = new Float32Array(npix);
+  for(var i=0, p0=0;i<px.length;i+=4,p0++){
     var score = useAlpha ? px[i+3] / 255 : Math.max(px[i], px[i+1], px[i+2]) / 255;
     var a = (score - lo) / (hi - lo);
-    a = a < 0 ? 0 : (a > 1 ? 1 : a);
-    px[i] = 255; px[i+1] = 255; px[i+2] = 255; px[i+3] = Math.round(a * 255);
+    alpha0[p0] = a < 0 ? 0 : (a > 1 ? 1 : a);
+  }
+  var bgMask = new Uint8Array(npix);
+  var floodStack = [];
+  function floodSeed(idx){ if(!bgMask[idx] && alpha0[idx] < 0.5){ bgMask[idx] = 1; floodStack.push(idx); } }
+  for(var bx=0; bx<mw; bx++){ floodSeed(bx); floodSeed((mh-1)*mw + bx); }
+  for(var by=0; by<mh; by++){ floodSeed(by*mw); floodSeed(by*mw + mw - 1); }
+  while(floodStack.length){
+    var cur = floodStack.pop();
+    var curX = cur % mw, curY = (cur / mw) | 0;
+    if(curX > 0) floodSeed(cur - 1);
+    if(curX < mw - 1) floodSeed(cur + 1);
+    if(curY > 0) floodSeed(cur - mw);
+    if(curY < mh - 1) floodSeed(cur + mw);
+  }
+  for(var j=0, q=0;j<px.length;j+=4,q++){
+    var af = bgMask[q] ? alpha0[q] : 1;
+    px[j] = 255; px[j+1] = 255; px[j+2] = 255; px[j+3] = Math.round(af * 255);
   }
   mctx.putImageData(md, 0, 0);
   var person = document.createElement("canvas"); person.width = W; person.height = H;
