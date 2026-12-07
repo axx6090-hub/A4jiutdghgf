@@ -2955,9 +2955,28 @@ function bgRemovePure(data, w, h, tol, statsOnly){
       }
       if(maskS[i]) continue;
     }
-    if(sidePal.length && py2 < ah * 0.72 && (px2 < aw * 0.18 || px2 > aw * 0.82)){
+    if(sidePal.length && py2 < ah * 0.80 && (px2 < aw * 0.18 || px2 > aw * 0.78)){
       if(pMax >= 70 && bgClusterDist2(sidePal, smData, i * 4) <= Math.pow(T1 * 0.9, 2)) maskS[i] = 1;
     }
+  }
+  /* ٢ب-٣) مسح حزام فوق الكتفين: الشريط الأفقي بمستوى الكتفين وخلفهما (fy بين
+     0.48 و0.74) خارج إهليج الرأس ولبّ الجذع لا يحمل من الشخص إلا قماش الكتف نفسه
+     في شريط الحافة — وبقايا الستارة/الفراش المنقوشة الملتصقة بظلّ الكتف كانت تنجو
+     هناك لأن ألوان نقشها أبعد من عتبة المسح العام. هنا تُمسح بمطابقة أوسع للعناقيد
+     الحدودية واللوحة الجانبية، مع حماية كاملة للبشرة والداكن (شعر/لحية) */
+  for(i=0;i<an;i++){
+    if(maskS[i]) continue;
+    var qx = i % aw, qy = (i / aw)|0;
+    var qfy = qy / ah;
+    if(qfy < 0.48 || qfy > 0.74) continue;
+    if(inHeadZone(qx, qy)) continue;
+    if(inTorsoZone(qx, qy) && !inTorsoEdge(qx, qy)) continue;
+    var qo = i*3, qr = sm[qo], qg = sm[qo+1], qb = sm[qo+2];
+    if(bgSkinLike(qr, qg, qb)) continue;
+    var qd = distS[i];
+    if(Math.max(qr, qg, qb) < 70){ if(qd <= sweepDarkSq) maskS[i] = 1; continue; }
+    if(qd <= Math.pow(T1 * 1.5, 2)){ maskS[i] = 1; continue; }
+    if(sidePal.length && bgClusterDist2(sidePal, smData, i * 4) <= Math.pow(T1 * 1.15, 2)) maskS[i] = 1;
   }
   /* ٢ج) إصلاح بنيوي بعد الفيض والمسح — ثلاث خطوات على قناع التحليل:
      (أ) ردم الثقوب المغلقة: بكسل «خلفية» لا يصله أي مسار من حدود الصورة عبر
@@ -3078,12 +3097,33 @@ function bgRemovePure(data, w, h, tol, statsOnly){
     fgFrac: 1 - bgS/an
   };
   if(statsOnly) return { data: null, mask: null, bgCount: bgS, stats: stats };
-  /* ٤) الإخراج بالدقة الكاملة: القناع يُرفع لأبعاد المصدر، الخلفية أبيض نقي #FFFFFF،
-        وتنعيم خفيف لحواف المقدمة الملاصقة فقط (لا يأكل الشعر ولا الوجه) */
+  /* ٤) الإخراج بالدقة الكاملة: القناع يُرفع لأبعاد المصدر، الخلفية أبيض نقي #FFFFFF.
+        الرفع كان بأقرب جار فجاءت حافة الشعر والكتف درجات متكسّرة بحجم خلية التحليل؛
+        الآن يُنعّم قناع التحليل بتمرير 3×3 ثم يُرفع باستيفاء ثنائي الخطّية، وتُستعمل
+        قيمة التغطية نفسها لمزج حافة المقدمة نحو الأبيض تدريجياً — حافة ناعمة بلا
+        أكلٍ إضافي للشعر (عتبة التصنيف تبقى 0.5 كما كانت) */
+  var maskB = new Float32Array(an);
+  for(ay=0; ay<ah; ay++) for(ax=0; ax<aw; ax++){
+    var msum = 0, mcnt = 0;
+    for(var mdy=-1; mdy<=1; mdy++){ var myy = ay+mdy; if(myy<0 || myy>=ah) continue;
+      for(var mdx=-1; mdx<=1; mdx++){ var mxx = ax+mdx; if(mxx<0 || mxx>=aw) continue;
+        msum += maskS[myy*aw + mxx]; mcnt++;
+      }
+    }
+    maskB[ay*aw + ax] = msum / mcnt;
+  }
+  function maskValAt(fx2, fy2){
+    var x0 = Math.max(0, Math.min(aw-1, Math.floor(fx2))), y0 = Math.max(0, Math.min(ah-1, Math.floor(fy2)));
+    var x1 = Math.min(aw-1, x0+1), y1 = Math.min(ah-1, y0+1);
+    var v00 = maskB[y0*aw + x0], v10 = maskB[y0*aw + x1], v01 = maskB[y1*aw + x0], v11 = maskB[y1*aw + x1];
+    if(v00 === v10 && v00 === v01 && v00 === v11) return v00;
+    var tx = (x1 === x0) ? 0 : (fx2 - x0), ty = (y1 === y0) ? 0 : (fy2 - y0);
+    return (v00*(1-tx) + v10*tx)*(1-ty) + (v01*(1-tx) + v11*tx)*ty;
+  }
   var mask = new Uint8Array(n);
   for(y=0;y<h;y++){
-    var my = Math.min(ah-1, Math.floor(y*k));
-    for(x=0;x<w;x++) mask[y*w+x] = maskS[my*aw + Math.min(aw-1, Math.floor(x*k))];
+    var fyq = (y + 0.5) * k - 0.5;
+    for(x=0;x<w;x++) mask[y*w+x] = maskValAt((x + 0.5) * k - 0.5, fyq) >= 0.5 ? 1 : 0;
   }
   var out = new Uint8ClampedArray(data), bgCount = 0;
   for(i=0;i<n;i++){
@@ -3095,6 +3135,9 @@ function bgRemovePure(data, w, h, tol, statsOnly){
       if(nearBg){
         var d = Math.sqrt(bgClusterDist2(clusters, data, oo));
         var blend = Math.max(0, Math.min(1, (T1*1.45 - d) / (T1*0.7))) * 0.45;
+        var cov = maskValAt((x + 0.5) * k - 0.5, (y + 0.5) * k - 0.5);
+        var eblend = Math.max(0, Math.min(1, (0.62 - cov) / 0.30)) * 0.55;
+        if(eblend > blend) blend = eblend;
         if(blend > 0){
           out[oo]   += (255 - out[oo])   * blend;
           out[oo+1] += (255 - out[oo+1]) * blend;
@@ -3116,7 +3159,7 @@ var PHOTO_SPECS = {
   "9": { w:35, h:45, copies:9, name:"صورة معاملة — 9 صور 35×45 مم", file:"photo-35x45mm-x9" }
 };
 var ps = {
-  open:false, dataURL:null, srcW:0, srcH:0,
+  open:false, dataURL:null, srcW:0, srcH:0, session:0,
   work:null, orig:null, tool:"erase", size:"6",
   view:{ cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 },
   enhance:false, white:0, cut:true, undoStack:[], redoStack:[]
@@ -3137,8 +3180,12 @@ $("psFile").addEventListener("change", async function(){
   openPhotoStudio(url);
 });
 async function openPhotoStudio(dataURL){
+  /* جلسة جديدة أولاً: أي مؤقّت/إزالة خلفية متبقٍّ من فتحٍ سابق يُبطَل، فلا يتداخل
+     مع هذه الصورة مهما فعل المستخدم قبل الرفع (تمرير، نقرات، فتح وإغلاق سابق) */
+  var session = ++ps.session;
   ps.dataURL = dataURL;
   var img = await loadImgEl(dataURL);
+  if(session !== ps.session) return; // فُتحت صورة أحدث أثناء التحميل — هذه الجلسة ماتت
   ps.srcW = img.naturalWidth; ps.srcH = img.naturalHeight;
   // معالجة بدقة المصدر الكاملة — سقف أمان عالٍ 4000px فقط لحماية ذاكرة الجهاز
   var cap = 4000, k = Math.min(1, cap / Math.max(img.naturalWidth, img.naturalHeight));
@@ -3157,19 +3204,42 @@ async function openPhotoStudio(dataURL){
   ps.undoStack = []; ps.redoStack = [];
   ps.enhance = false;
   ps.white = 0;
-  $("psBefore").src = dataURL;
+  /* تصفير كل حالة واجهة قد تتركها جلسة سابقة أو نقرات قبل الرفع: سحب فرشاة عالق،
+     علم إعادة تخطيط عالق، صورة «قبل» ظاهرة فوق المعاينة، منزلقات معدّلة، تمرير
+     داخلي في لوحة الأدوات، وفلتر عالق على لوحة المعاينة */
+  psDrag = null;
+  ps._reflow = false;
+  var bf0 = $("psBefore");
+  bf0.style.display = "none";
+  var bb0 = $("psBeforeBtn");
+  bb0.classList.remove("on"); bb0.textContent = "👁 قبل / بعد";
+  var tolEl = $("psTol"); tolEl.value = "24"; $("psTolVal").textContent = "24";
+  var brEl = $("psBrush"); brEl.value = "40"; $("psBrushVal").textContent = "40";
+  var ctrls = document.querySelector("#photoStudio .ed-controls");
+  if(ctrls) ctrls.scrollTop = 0;
+  cv.style.filter = "";
+  cv.style.left = "0px"; cv.style.top = "0px";
+  bf0.src = dataURL;
   $("photoStudio").classList.add("open"); ps.open = true;
   setPsTool("erase");
   layoutStudio();
-  /* إعادة تخطيط في الإطار التالي: إن قيسَت المسرح قبل اكتمال فتح الورقة جاءت
-     أبعاد الإطار صفراً وبدت المعاينة سوداء فارغة رغم سلامة الصورة */
-  requestAnimationFrame(function(){ if(ps.open) layoutStudio(); });
+  /* إعادة تخطيط متكررة بعد الفتح: إن قيسَت المسرح قبل اكتمال فتح الورقة (أو قبل
+     استقرار شريط المتصفح بعد تمرير طويل) جاءت أبعاد الإطار صفراً وبدت المعاينة
+     سوداء فارغة رغم سلامة الصورة — فتُعاد القياسات على إطارين ومهلتين لاحقتين
+     ما دامت الجلسة نفسها مفتوحة */
+  requestAnimationFrame(function(){ if(ps.open && ps.session === session) layoutStudio(); });
+  setTimeout(function(){ if(ps.open && ps.session === session) layoutStudio(); }, 90);
+  setTimeout(function(){ if(ps.open && ps.session === session) layoutStudio(); }, 320);
   $("psStatus").textContent = k < 1 ? "تم تقليل دقة العمل إلى 4000px لحماية ذاكرة الجهاز" : "";
   updatePsInfo();
-  // إزالة الخلفية تلقائياً عند الفتح
-  setTimeout(function(){ removeBgNow(true); }, 120);
+  // إزالة الخلفية تلقائياً عند الفتح — لهذه الجلسة فقط
+  setTimeout(function(){ if(ps.open && ps.session === session) removeBgNow(true); }, 120);
 }
-function closePhotoStudio(){ $("photoStudio").classList.remove("open"); ps.open = false; }
+function closePhotoStudio(){
+  ps.session++; // إبطال أي مؤقّتات/معالجة معلّقة لهذه الجلسة
+  psDrag = null;
+  $("photoStudio").classList.remove("open"); ps.open = false;
+}
 $("psCancel").addEventListener("click", closePhotoStudio);
 
 function specRatio(){ var s = PHOTO_SPECS[ps.size]; return s.w / s.h; }
@@ -3230,21 +3300,32 @@ function updatePsView(){
   var imgW = ps.work.width, imgH = ps.work.height;
   var win = psWindow();
   var dispScale = Math.min(fw / win.w, fh / win.h);
-  var ox = (fw - win.w * dispScale) / 2 - win.x * dispScale;
-  var oy = (fh - win.h * dispScale) / 2 - win.y * dispScale;
-  ps.view.ox = ox; ps.view.oy = oy; ps.view.dispScale = dispScale;
+  var cssW = Math.max(1, Math.round(win.w * dispScale)), cssH = Math.max(1, Math.round(win.h * dispScale));
+  var cLeft = Math.round((fw - cssW) / 2), cTop = Math.round((fh - cssH) / 2);
+  /* إحداثيات أصل الصورة في الإطار تبقى كما كانت (للفرشاة): موضع نافذة العرض
+     منقوصاً منه إزاحة النافذة داخل الصورة الكاملة */
+  ps.view.ox = cLeft - win.x * dispScale; ps.view.oy = cTop - win.y * dispScale; ps.view.dispScale = dispScale;
+  /* لوحة المعاينة بدقة العرض الفعلية فقط (×كثافة الشاشة، بسقف 1600px): كانت
+     تُبنى بدقة المصدر الكاملة (حتى 4000px) ثم تُصغَّر بالعرض — لوحات بهذا الحجم
+     ترجع سوداء على هواتف كثيرة عند ضغط الذاكرة (خصوصاً بعد تمرير ونقرات تملأ
+     ذاكرة الرسوم)، أما النسخ والتنزيل فيبقيان من لوحة العمل كاملة الدقة */
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var bw = Math.round(cssW * dpr), bh = Math.round(cssH * dpr);
+  var capK = Math.min(1, 1600 / Math.max(bw, bh));
+  bw = Math.max(1, Math.round(bw * capK)); bh = Math.max(1, Math.round(bh * capK));
   var cv = $("psCanvas"), ctx = cv.getContext("2d");
-  if(cv.width !== imgW){ cv.width = imgW; cv.height = imgH; }
-  ctx.clearRect(0, 0, imgW, imgH);
-  ctx.drawImage(ps.work, 0, 0);
-  cv.style.width = (imgW * dispScale) + "px"; cv.style.height = (imgH * dispScale) + "px";
-  cv.style.left = ox + "px"; cv.style.top = oy + "px";
+  if(cv.width !== bw || cv.height !== bh){ cv.width = bw; cv.height = bh; }
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.clearRect(0, 0, bw, bh);
+  ctx.drawImage(ps.work, win.x, win.y, win.w, win.h, 0, 0, bw, bh);
+  cv.style.width = cssW + "px"; cv.style.height = cssH + "px";
+  cv.style.left = cLeft + "px"; cv.style.top = cTop + "px";
   var brF = (ps.enhance ? 1.06 : 1) * (1 + (ps.white || 0) * 0.0035);
   var ctF = ps.enhance ? 1.07 : 1, stF = ps.enhance ? 1.05 : 1;
   cv.style.filter = (brF !== 1 || ctF !== 1 || stF !== 1) ? ("brightness(" + brF + ") contrast(" + ctF + ") saturate(" + stF + ")") : "";
   var bf = $("psBefore");
   bf.style.width = cv.style.width; bf.style.height = cv.style.height;
-  bf.style.left = ox + "px"; bf.style.top = oy + "px";
+  bf.style.left = cLeft + "px"; bf.style.top = cTop + "px";
   updatePsInfo();
 }
 function updatePsInfo(){
@@ -3290,9 +3371,13 @@ function refreshBgStatus(){
 }
 function removeBgNow(auto){
   if(!ps.work) return;
+  var session = ps.session;
   pushUndo();
   $("psStatus").textContent = "جارٍ إزالة الخلفية…";
   setTimeout(function(){
+    /* إن أُغلق الاستوديو أو فُتحت صورة أحدث أثناء الانتظار تُلغى هذه المعالجة —
+       كتابتها فوق جلسة أخرى كانت مصدر نتائج شبحية متقطعة */
+    if(!ps.open || ps.session !== session || !ps.work) return;
     var W = ps.work.width, H = ps.work.height;
     var ctx = ps.work.getContext("2d", { willReadFrequently:true });
     var tol = parseInt($("psTol").value, 10) || 24;
@@ -3380,9 +3465,8 @@ function paintAt(e){
   if(ps.tool === "erase"){ ctx.fillStyle = "#ffffff"; ctx.fillRect(cxp - rad, cyp - rad, rad * 2, rad * 2); }
   else if(ps.tool === "restore"){ ctx.drawImage(ps.orig, 0, 0); }
   ctx.restore();
-  var dctx = $("psCanvas").getContext("2d");
-  dctx.clearRect(0, 0, ps.work.width, ps.work.height);
-  dctx.drawImage(ps.work, 0, 0);
+  /* إعادة رسم المعاينة من لوحة العمل عبر مسار العرض الوحيد (بدقة العرض) */
+  updatePsView();
 }
 $("psFrame").addEventListener("pointerdown", function(e){
   if(!ps.work) return;
@@ -3499,6 +3583,11 @@ function findBlockSpot(w, h, originX, originY, limitW, limitH){
 }
 function placeCopies(kind){
   var spec = PHOTO_SPECS[kind];
+  /* النسخ تُوضَع على الوجه الأمامي ويُفعَّل دائماً قبل البحث عن المواضع: إن بدّل
+     المستخدم الوجه قبل الرفع كانت النسخ تُحسَب ناجحة وتختفي على الوجه الآخر
+     (صفر نسخ ظاهرة رغم رسالة النجاح) — الآن النتيجة مستقلة عن أي نقر سابق */
+  currentSide = "front";
+  if(typeof syncSideBtns === "function") syncSideBtns();
   var cv = composePhoto(spec);
   var url = cv.toDataURL("image/png");
   var n = spec.copies;
