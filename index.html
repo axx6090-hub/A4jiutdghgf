@@ -1947,14 +1947,25 @@ function scanBlackWhite(sctx, cv){
   for(i=0;i<d.length;i+=4, j++){
     var gv = gray[j];
     var local = bgD ? bgD[i] : 255;
-    var thr = local * 0.87 - 6;
-    if(thr < 45) thr = 45; if(thr > 235) thr = 235;
-    // حافة انتقال عريضة (±20 بدل ±12): الخط الخفيف القريب من العتبة يخرج رمادياً متصلاً
-    // بدل أن يتفتّت بقعاً سوداء وبيضاء متناثرة أو يُمحى، فيبقى مقروءاً كما ظهر في المعاينة
+    // التحويل يُقاس على الفرق عن خلفية المنطقة نفسها (local - gv) لا على عتبة مطلقة:
+    // العتبة القديمة (‎87%‎ من الخلفية) كانت تترك الخط الخفيف الواقع فوقها رمادياً باهتاً
+    // بالكاد يُرى. الآن: فرق صغير (≤9) يعني ورقاً فيبقى أبيض نقياً 255 بلا أي تظليل رمادي
+    // للخلفية، وأي فرق أكبر يُغمَّق بمنحنى جذري سريع الاشتداد — خط خفيف فرقه 20–30 درجة
+    // عن الورق يخرج رمادياً داكناً واضحاً، والفرق الكبير يصل إلى الأسود الكامل.
     var bwv;
-    if(gv < thr - 20) bwv = 0;
-    else if(gv > thr + 20) bwv = 255;
-    else bwv = Math.round((gv - (thr - 20)) / 40 * 255);
+    if(gv <= 95){
+      bwv = 0; // داكن أصلاً (حبر/خط قوي) — يبقى أسود
+    } else {
+      var diff = local - gv;
+      if(diff <= 9) bwv = 255;
+      else {
+        var t = Math.min(1, (diff - 9) / 38);
+        bwv = Math.round(255 * (1 - Math.sqrt(t)));
+      }
+      // سقف حسب الدكنة المطلقة يُطبَّق دائماً: ما كان داكناً بذاته (منطقة مصمتة غامقة
+      // خلفيتها المحلية داكنة مثلها ففرقها صغير) لا يبيضّ ويبقى رمادياً داكناً ظاهراً
+      if(gv < 150) bwv = Math.min(bwv, Math.round((gv - 95) / 55 * 160));
+    }
     d[i] = bwv; d[i+1] = bwv; d[i+2] = bwv;
   }
   sctx.putImageData(img, 0, 0);
@@ -2219,6 +2230,13 @@ function edFilterStr(){
 function syncScanModeUI(){
   var m = ed.adj.mode || "original";
   document.querySelectorAll(".scan-mode").forEach(function(b){ b.classList.toggle("on", b.dataset.scan === m); });
+  // في وضع الأبيض والأسود: تظليل منطقة القص وإطارها بلون رمادي محايد بدل الأحمر —
+  // الأحمر الشفاف فوق المعاينة الرمادية كان يصبغ جسم الصورة بلون وردي باهت
+  // لا وجود له في الناتج النهائي، فتبدو المعاينة مختلفة عن التطبيق
+  var isBw = (m === "bw");
+  var poly = $("edPoly"), poly2 = $("edPoly2");
+  if(poly) poly.setAttribute("fill", isBw ? "rgba(90,90,90,.10)" : "rgba(192,39,45,.13)");
+  if(poly2) poly2.setAttribute("stroke", isBw ? "#4d4d4d" : "#c0272d");
 }
 function syncAdjUI(){
   $("adjB").value = ed.adj.b; $("adjC").value = ed.adj.c; $("adjS").value = ed.adj.s;
@@ -2275,7 +2293,7 @@ document.querySelectorAll(".scan-mode").forEach(function(b){
     syncScanModeUI();
     refreshEdFilter();
     scheduleScanPreview();
-    var names = {original:"الأصلي — بدون أي معالجة إضافية", enhance:"تحسين — إضاءة وتباين أوضح", shadow:"إزالة ظلال خفيفة — تحفظ الخطوط والألوان", bw:"أبيض وأسود بعتبة محلية — يحفظ خطوط الهيدر أعلى الصفحة", sharpen:"توضيح حاد — حواف وحروف أوضح"};
+    var names = {original:"الأصلي — بدون أي معالجة إضافية", enhance:"تحسين — إضاءة وتباين أوضح", shadow:"إزالة ظلال خفيفة — تحفظ الخطوط والألوان", bw:"أبيض وأسود — خطوط خفيفة أوضح وأدكن، وخلفية بيضاء نقية بلا لون", sharpen:"توضيح حاد — حواف وحروف أوضح"};
     toast("وضع المسح: " + (names[ed.adj.mode] || ed.adj.mode) + " — شاهد المعاينة الحية على الصورة قبل التطبيق");
   });
 });
