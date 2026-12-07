@@ -2690,25 +2690,33 @@ function bgBorderClusters(data, w, h){
   // لا يُحسب خلفية، وعنقود داكن مصدره الأعلى فقط (شعر يلامس الأعلى غالباً) لا يُحسب أيضاً
   var step = Math.max(1, Math.floor((w + h) / 450));
   var offs = [], x, y;
-  for(x=0;x<w;x+=step){ offs.push({o:x*4, s:0}); }
-  for(y=0;y<h;y+=step){ offs.push({o:(y*w)*4, s:1}); offs.push({o:(y*w+w-1)*4, s:1}); }
+  for(x=0;x<w;x+=step){ offs.push({o:x*4, s:0, f:0}); }
+  for(y=0;y<h;y+=step){ offs.push({o:(y*w)*4, s:1, f:y/h}); offs.push({o:(y*w+w-1)*4, s:1, f:y/h}); }
   var cw = Math.floor(w * 0.24);
-  for(x=0;x<cw;x+=step){ offs.push({o:((h-1)*w+x)*4, s:2}); offs.push({o:((h-1)*w+(w-1-x))*4, s:2}); }
+  for(x=0;x<cw;x+=step){ offs.push({o:((h-1)*w+x)*4, s:2, f:1}); offs.push({o:((h-1)*w+(w-1-x))*4, s:2, f:1}); }
   var clusters = [];
   for(var s2=0;s2<offs.length;s2++){
-    var o = offs[s2].o, src = offs[s2].s, r = data[o], g = data[o+1], b = data[o+2], found = -1;
+    var o = offs[s2].o, src = offs[s2].s, fy2 = offs[s2].f, r = data[o], g = data[o+1], b = data[o+2], found = -1;
     for(var c=0;c<clusters.length;c++){
       var cl = clusters[c], dr = r-cl.r, dg = g-cl.g, db = b-cl.b;
       if(dr*dr + dg*dg + db*db < 42*42){ found = c; break; }
     }
-    if(found < 0){ if(clusters.length < 16) clusters.push({r:r, g:g, b:b, n:1, side:(src===1?1:0), bot:(src===2?1:0)}); }
+    if(found < 0){ if(clusters.length < 24) clusters.push({r:r, g:g, b:b, n:1, side:(src===1?1:0), bot:(src===2?1:0), top:(src===0?1:0), sideHi:(src===1 && fy2<0.65?1:0)}); }
     else { var cc = clusters[found]; cc.n++; if(src===1) cc.side++; if(src===2) cc.bot++;
+           if(src===0) cc.top++; if(src===1 && fy2<0.65) cc.sideHi++;
            cc.r += (r-cc.r)/cc.n; cc.g += (g-cc.g)/cc.n; cc.b += (b-cc.b)/cc.n; }
   }
+  /* لوحة جانبية: عناقيد لا تظهر إلا أسفل الجانبين/الأسفل (فراش وملابس ملقاة بجانب
+     الشخص) — ليست خلفية عامة، لكنها مرجع ألوان لمسح الأطراف الجانبية العليا فقط */
+  var sidePalette = clusters.filter(function(cl){
+    return cl.top < 2 && cl.sideHi < 3 && (cl.side + cl.bot) >= 4;
+  });
   var total = offs.length;
+  /* عنقود لا يظهر إلا في زاويتي الأسفل وأسفل الجانبين هو قميص الشخص نفسه على الأغلب
+     (الجسم يملأ أسفل الإطار) — اعتباره «خلفية» كان يجعل لون القميص مفتاح الفيض إليه */
   var kept = clusters.filter(function(cl){
-    if(cl.n - cl.bot >= Math.max(3, Math.round(total * 0.02))) return true;
-    if(cl.side >= 3 && cl.n >= Math.max(3, Math.round(total * 0.03))) return true;
+    if(cl.top >= 2 || cl.sideHi >= 3) return true;
+    if(cl.sideHi >= 1 && cl.n >= Math.max(3, Math.round(total * 0.03))) return true;
     return false;
   });
   kept = kept.filter(function(cl){
@@ -2716,6 +2724,7 @@ function bgBorderClusters(data, w, h){
     return true;
   });
   if(kept.length) clusters = kept;
+  clusters.sidePalette = sidePalette;
   return clusters;
 }
 
@@ -2772,6 +2781,7 @@ function bgRemovePure(data, w, h, tol, statsOnly){
   for(i=0;i<an;i++){ smData[i*4] = sm[i*3]; smData[i*4+1] = sm[i*3+1]; smData[i*4+2] = sm[i*3+2]; smData[i*4+3] = 255; }
   var clusters = bgBorderClusters(smData, aw, ah);
   if(!clusters.length) clusters = [{r:255, g:255, b:255, n:1}];
+  var sidePal = clusters.sidePalette || [];
   // مسافة كل بكسل تحليل إلى أقرب لون خلفية حدودي
   var distS = new Float32Array(an);
   for(i=0;i<an;i++) distS[i] = bgClusterDist2(clusters, smData, i*4);
@@ -2793,8 +2803,33 @@ function bgRemovePure(data, w, h, tol, statsOnly){
     if(iy >= ah*0.62 && ix >= aw*0.30 && ix < aw*0.70) return true;
     return false;
   }
+  /* شبه منحرف الجذع: من الرقبة (y≈0.55، بعرض الرأس) يتّسع تدريجياً حتى كامل
+     العرض عند الكتفين (y≈0.85). المستطيلات القديمة كانت تبدأ متأخرة وضيّقة،
+     فتسرّب الفيض من حافة الكتف وقضم الرقبة وياقة القميص رغم «الحماية» */
+  function inTorsoZone(ix, iy){
+    var fx = ix/aw, fy = iy/ah;
+    if(fy < 0.55) return false;
+    var t = Math.min(1, (fy - 0.55) / 0.22);
+    var halfw = 0.17 + 0.34 * t;
+    return Math.abs(fx - 0.47) <= halfw || inBodyZone(ix, iy);
+  }
+  /* شريط حافة الجذع: شبه المنحرف أوسع من حدّ الكتف الحقيقي بقليل، فبقايا الجدار
+     والفراش عند الحافة (مثلث الظلّ بجانب الرقبة) تقع «داخل» المنطقة اسماً. داخل
+     الشريط (10% من المركز) تُعامَل البكسلات بمسح عام حذر بدل الحماية المطلقة،
+     وقلب المنطقة يبقى محمياً تماماً كما كان */
+  function inTorsoEdge(ix, iy){
+    var fx = ix/aw, fy = iy/ah;
+    if(fy < 0.55) return false;
+    var t = Math.min(1, (fy - 0.55) / 0.22);
+    var halfw = 0.17 + 0.34 * t;
+    var d = Math.abs(fx - 0.47);
+    return d <= halfw && d >= halfw - 0.13;
+  }
   function inHeadZone(ix, iy){
-    var hx = (ix/aw - 0.47)/0.27, hy = (iy/ah - 0.40)/0.37;
+    /* إهليج أضيق من السابق (كان 0.27×0.37 فيبتلع قضيب الستارة فوق الشعر وقماشاً
+       بجانب الرقبة ويحميهما كأنهما وجه) — الحدود الجديدة تُبقي الأذنين والخدين
+       وجانبي الشعر واللحية العليا داخل الحماية */
+    var hx = (ix/aw - 0.47)/0.245, hy = (iy/ah - 0.40)/0.335;
     return (hx*hx + hy*hy) <= 1;
   }
   function protCutSq(idx){
@@ -2810,7 +2845,7 @@ function bgRemovePure(data, w, h, tol, statsOnly){
     }
     /* منطقة الجسم والرقبة: ملابس الشخص (بيج فاتح غالباً) قريبة لونياً من الجدار
        والستارة، فدخولها يحتاج مطابقة أقوى وخطوة أصغر من أي خلفية عادية */
-    if(inBodyZone(ix, iy)){
+    if(inTorsoZone(ix, iy)){
       var bc = Math.pow(T1*0.22, 2);
       if(bgSkinLike(r, g, b)) return Math.min(bc, Math.pow(T1*skinFactor(r, g, b), 2));
       if(Math.max(r, g, b) < 64) return Math.min(bc, Math.pow(T1 * 0.45, 2));
@@ -2838,7 +2873,7 @@ function bgRemovePure(data, w, h, tol, statsOnly){
       if(fromIdx >= 0 && stepFrom(idx, fromIdx) > stepSq) return;
       if(fromIdx >= 0){
         var bx = idx % aw, by = (idx / aw)|0;
-        if(inBodyZone(bx, by) && stepFrom(idx, fromIdx) > stepSq * 0.30) return;
+        if(inTorsoZone(bx, by) && stepFrom(idx, fromIdx) > stepSq * 0.30) return;
       }
     } else if(d2 > T1sq){
       if(fromIdx < 0) return;
@@ -2872,7 +2907,8 @@ function bgRemovePure(data, w, h, tol, statsOnly){
         قفزات لونية صغيرة) لكن لونه يطابق لون خلفية حدودياً فعلاً يُزال — إلا داخل
         إهليج الرأس (شبيه بالبشرة أو غير فاتح: لا يُمسّ أبداً) وداخل منطقة الجسم
         (عتبة ضيقة ثابتة لا تكبر مع الحساسية) */
-  var sweepSq = Math.pow(T1 * 0.85, 2), sweepHeadSq = Math.pow(Math.min(T1 * 0.22, 14), 2), sweepBodySq = Math.pow(Math.min(T1 * 0.30, 10), 2);
+  var sweepSq = Math.pow(T1 * 1.15, 2), sweepHeadSq = Math.pow(Math.min(T1 * 0.22, 14), 2), sweepBodySq = Math.pow(Math.min(T1 * 0.30, 10), 2);
+  var sweepSkinSq = Math.pow(T1 * 0.42, 2), sweepDarkSq = Math.pow(T1 * 0.45, 2);
   for(i=0;i<an;i++){
     if(maskS[i]) continue;
     var d2s = distS[i];
@@ -2883,11 +2919,121 @@ function bgRemovePure(data, w, h, tol, statsOnly){
       if(bgSkinLike(sr2, sg2, sb2)) continue;
       if(Math.max(sr2, sg2, sb2) < 150) continue;
       if(d2s > sweepHeadSq) continue;
-    } else if(inBodyZone(sx2, sy2)){
+    } else if(inTorsoZone(sx2, sy2) && !inTorsoEdge(sx2, sy2)){
       if(d2s > sweepBodySq) continue;
+    } else {
+      /* خارج المنطقتين المحميّتين المسح أوسع من قبل (يلتقط ظلّ الجدار وبقايا الفراش
+         المنقوشة)، لكن البشرة والداكن (شعر/لحية) لا يُمسحان إلا بمطابقة قوية */
+      if(bgSkinLike(sr2, sg2, sb2) && d2s > sweepSkinSq) continue;
+      if(Math.max(sr2, sg2, sb2) < 70 && d2s > sweepDarkSq) continue;
     }
     maskS[i] = 1;
   }
+  /* ٢ب-٢) مسح الظلّ واللوحة الجانبية لبقايا ملتصقة بالشخص لا يبلغها الفيض:
+     - ظلّ الجدار: لون قليل التشبع اتجاهه اللوني مطابق لعنقود حدودي فاتح لكنه أغمق
+       منه بنسبة متّسقة (ظلّ الشخص على الجدار بجانب الرقبة) — يُزال خارج المحميّات.
+     - الأطراف الجانبية العليا (فوق الكتفين): ما يطابق ألوان أسفل الجانبين (فراش
+       وملابس بجانب الشخص) يُزال — تلك المنطقة في صورة معاملة خلفية دائماً */
+  for(i=0;i<an;i++){
+    if(maskS[i]) continue;
+    var px2 = i % aw, py2 = (i / aw)|0, po3 = i*3;
+    var pr = sm[po3], pg = sm[po3+1], pb = sm[po3+2];
+    if(inHeadZone(px2, py2)) continue;
+    if(inTorsoZone(px2, py2) && !inTorsoEdge(px2, py2)) continue;
+    if(bgSkinLike(pr, pg, pb)) continue;
+    var pMax = Math.max(pr, pg, pb), pMin = Math.min(pr, pg, pb);
+    if(pMax >= 70 && pMax - pMin <= 42){
+      var lum = (pr + pg + pb) / 3;
+      for(var sc3=0; sc3<clusters.length; sc3++){
+        var scl = clusters[sc3], sLum = (scl.r + scl.g + scl.b) / 3;
+        if(sLum < 130) continue;
+        var ratio = lum / sLum;
+        if(ratio < 0.5 || ratio > 1.02) continue;
+        if(Math.abs(pr - scl.r * ratio) <= 26 && Math.abs(pg - scl.g * ratio) <= 26 && Math.abs(pb - scl.b * ratio) <= 26){
+          maskS[i] = 1; break;
+        }
+      }
+      if(maskS[i]) continue;
+    }
+    if(sidePal.length && py2 < ah * 0.72 && (px2 < aw * 0.18 || px2 > aw * 0.82)){
+      if(pMax >= 70 && bgClusterDist2(sidePal, smData, i * 4) <= Math.pow(T1 * 0.9, 2)) maskS[i] = 1;
+    }
+  }
+  /* ٢ج) إصلاح بنيوي بعد الفيض والمسح — ثلاث خطوات على قناع التحليل:
+     (أ) ردم الثقوب المغلقة: بكسل «خلفية» لا يصله أي مسار من حدود الصورة عبر
+         بكسلات الخلفية هو ثقب داخل الشخص نفسه (ياقة، كتف، داخل الشعر واللحية)
+         فيُستعاد — الثقوب البيضاء المنقّطة كانت من هذا النوع.
+     (ب) حذف الجزر الباقية: مكوّنات «مقدمة» منفصلة عن الشخص (بقايا ستارة بنية
+         بجانب الرأس، شريط فوق الكتف، قضيب ستارة) تُحذف، ويُحفَظ المكوّن الحاوي
+         مركزَ الوجه وأي مكوّن يلامس لبّ إهليج الرأس أو كبير فعلاً (جسم منفصل
+         بقضمة رقبة مثلاً) — فلا يعود ادّعاء «أبيض نقي» مع شريط بني باقٍ */
+  (function cleanupMask(){
+    var seen = new Uint8Array(an), st2 = new Int32Array(an), sp2 = 0, i2, x2, y2;
+    function pushBg(j){ if(maskS[j] && !seen[j]){ seen[j] = 1; st2[sp2++] = j; } }
+    for(x2=0;x2<aw;x2++){ pushBg(x2); pushBg((ah-1)*aw+x2); }
+    for(y2=0;y2<ah;y2++){ pushBg(y2*aw); pushBg(y2*aw+aw-1); }
+    while(sp2>0){
+      i2 = st2[--sp2]; x2 = i2 % aw; y2 = (i2 / aw)|0;
+      if(x2>0) pushBg(i2-1);
+      if(x2<aw-1) pushBg(i2+1);
+      if(y2>0) pushBg(i2-aw);
+      if(y2<ah-1) pushBg(i2+aw);
+    }
+    for(i2=0;i2<an;i2++) if(maskS[i2] && !seen[i2]) maskS[i2] = 0; // ثقب مغلق داخل الشخص
+    /* (أ٢) ردم الشقوق: قناة خلفية ضيقة (≤6% من العرض) محصورة أفقياً بين مقدمة
+       على الجانبين وكلّها داخل منطقة الجذع وتحت الذقن هي شقّ فيض على طيّة قميص
+       أو ظلّ كتف — تُردم فلا تبقى شقوق بيضاء داخل الكتفين. التقييد بالجذع يمنع
+       ردم فجوات حقيقية بجانب بقايا خارج الصورة الظلية */
+    var crackMax = Math.max(3, Math.round(aw * 0.06));
+    for(y2=Math.floor(ah * 0.60); y2<ah; y2++){
+      var runStart = -1;
+      for(x2=0;x2<=aw;x2++){
+        var isBg = x2 < aw && maskS[y2*aw + x2];
+        if(isBg && runStart < 0) runStart = x2;
+        if(!isBg && runStart >= 0){
+          if(x2 - runStart <= crackMax && runStart > 0 && x2 < aw &&
+             inTorsoZone(runStart - 1, y2) && inTorsoZone(x2, y2) && inTorsoZone((runStart + x2) >> 1, y2)) {
+            for(var cx2=runStart; cx2<x2; cx2++) maskS[y2*aw + cx2] = 0;
+          }
+          runStart = -1;
+        }
+      }
+    }
+    // (ب) مكوّنات المقدمة المتصلة
+    var label = new Int32Array(an), comps = [], nc = 0;
+    var faceIdx = Math.min(an-1, Math.round(ah*0.42)*aw + Math.round(aw*0.47));
+    for(var s3=0;s3<an;s3++){
+      if(maskS[s3] || label[s3]) continue;
+      nc++;
+      var area = 0, headCore = false, isMain = false, sp3 = 0;
+      st2[sp3++] = s3; label[s3] = nc;
+      while(sp3>0){
+        i2 = st2[--sp3]; area++;
+        x2 = i2 % aw; y2 = (i2 / aw)|0;
+        if(i2 === faceIdx) isMain = true;
+        var ex = (x2/aw - 0.47)/0.19, ey = (y2/ah - 0.44)/0.24;
+        if(ex*ex + ey*ey <= 1) headCore = true;
+        if(x2>0 && !maskS[i2-1] && !label[i2-1]){ label[i2-1] = nc; st2[sp3++] = i2-1; }
+        if(x2<aw-1 && !maskS[i2+1] && !label[i2+1]){ label[i2+1] = nc; st2[sp3++] = i2+1; }
+        if(y2>0 && !maskS[i2-aw] && !label[i2-aw]){ label[i2-aw] = nc; st2[sp3++] = i2-aw; }
+        if(y2<ah-1 && !maskS[i2+aw] && !label[i2+aw]){ label[i2+aw] = nc; st2[sp3++] = i2+aw; }
+      }
+      comps.push({ id: nc, area: area, headCore: headCore, isMain: isMain });
+    }
+    if(nc > 1){
+      var bigArea = 0;
+      comps.forEach(function(c){ if(c.area > bigArea) bigArea = c.area; });
+      var keep = {};
+      comps.forEach(function(c){
+        if(c.isMain || c.headCore || c.area >= Math.max(bigArea * 0.5, an * 0.06)) keep[c.id] = 1;
+      });
+      // إن لم يحمل أي مكوّن مركز الوجه (وجه مثقوب بشدة) فالأكبر هو الشخص حتماً
+      if(!comps.some(function(c){ return c.isMain; })){
+        comps.forEach(function(c){ if(c.area === bigArea) keep[c.id] = 1; });
+      }
+      for(i2=0;i2<an;i2++) if(!maskS[i2] && !keep[label[i2]]) maskS[i2] = 1;
+    }
+  })();
   var skinTot = 0, skinGone = 0, bgS = 0, bodyTot = 0, bodyGone = 0;
   var zx0 = Math.floor(aw * 0.27), zx1 = Math.ceil(aw * 0.73), zy0 = Math.floor(ah * 0.08), zy1 = Math.ceil(ah * 0.55);
   var bx0 = Math.floor(aw * 0.25), bx1 = Math.ceil(aw * 0.75), by0 = Math.floor(ah * 0.75);
@@ -2908,7 +3054,10 @@ function bgRemovePure(data, w, h, tol, statsOnly){
     if(maskS[idx] || (smData[o] >= 245 && smData[o+1] >= 245 && smData[o+2] >= 245)) perW++;
   }
   for(x=0;x<aw;x++) perim(x);
-  for(y=1;y<ah;y++){ perim(y*aw); perim(y*aw+aw-1); }
+  /* الجانبان حتى 55% فقط: أسفل ذلك يلامس كتفا الشخص الإطارَ طبيعياً في صور
+     المعاملات، فاحتسابه كان يجعل «المحيط أبيض» مستحيلة ويكذّب القياس */
+  var perSideEnd = Math.floor(ah * 0.55);
+  for(y=1;y<perSideEnd;y++){ perim(y*aw); perim(y*aw+aw-1); }
   /* ضرر الرأس الحقيقي: بشرة قوية أو داكن (شعر/لحية/حواجب) أُزيل داخل إهليج الوجه
      الضيّق — وبقايا الخلفية: ما بقي غير أبيض خارج منطقتي الرأس والجسم */
   var hdTot = 0, hdGone = 0, lfTot = 0, lfKept = 0;
@@ -2918,7 +3067,7 @@ function bgRemovePure(data, w, h, tol, statsOnly){
     if(hx3*hx3 + hy3*hy3 <= 1 && (bgSkinStrong(sm[jo], sm[jo+1], sm[jo+2]) || Math.max(sm[jo], sm[jo+1], sm[jo+2]) < 70)){
       hdTot++; if(maskS[i]) hdGone++;
     }
-    if(!inHeadZone(jx, jy) && !inBodyZone(jx, jy)){ lfTot++; if(!maskS[i]) lfKept++; }
+    if(!inHeadZone(jx, jy) && !inTorsoZone(jx, jy)){ lfTot++; if(!maskS[i]) lfKept++; }
   }
   var stats = {
     borderWhite: perT ? perW/perT : 0,
@@ -2959,6 +3108,13 @@ function bgRemovePure(data, w, h, tol, statsOnly){
 }
 /* === BGPURE-END === */
 
+/* مقاسات صور المعاملات — بدون هذا التعريف ينهار كل مسار في الاستوديو:
+   المعاينة (layoutStudio ← specRatio) وزر وضع النسخ (placeCopies) وتنزيل PNG */
+var PHOTO_SPECS = {
+  "6": { w:35, h:45, copies:6, name:"صورة معاملة — 6 صور 35×45 مم", file:"photo-35x45mm-x6" },
+  "8": { w:28, h:34, copies:8, name:"صورة معاملة — 8 صور 28×34 مم", file:"photo-28x34mm-x8" },
+  "9": { w:35, h:45, copies:9, name:"صورة معاملة — 9 صور 35×45 مم", file:"photo-35x45mm-x9" }
+};
 var ps = {
   open:false, dataURL:null, srcW:0, srcH:0,
   work:null, orig:null, tool:"erase", size:"6",
@@ -3321,7 +3477,10 @@ function downloadPhoto(kind){
     }
   }, "image/png");
 }
-$("psDl").addEventListener("click", function(){ downloadPhoto(ps.size); });
+$("psDl").addEventListener("click", function(){
+  try{ downloadPhoto(ps.size); }
+  catch(e){ toast("حدثت مشكلة أثناء تجهيز التنزيل — أعد المحاولة"); }
+});
 /* موضع خالٍ تماماً على الوجه الحالي: لا تداخل مع أي عنصر موجود على نفس الوجه (بهامش ٢مم) */
 function blockFreeAt(x, y, w, h){
   return !items.some(function(o){
@@ -3381,7 +3540,10 @@ function placeCopies(kind){
   closePhotoStudio();
   toast("وُضعت " + placed + " نسخة بالمقاس الحقيقي" + (placed < n ? " (امتلأت المساحة)" : ""));
 }
-$("psPlace").addEventListener("click", function(){ placeCopies(ps.size); });
+$("psPlace").addEventListener("click", function(){
+  try{ placeCopies(ps.size); }
+  catch(e){ toast("حدثت مشكلة أثناء وضع النسخ — أعد فتح الصورة وحاول مجدداً"); }
+});
 
 /* ---------- شبكة ورق صور R: عدّادات حيّة (أعمدة × صفوف = العدد) تتحدث مع كل تغيير ---------- */
 var R_PAPERS = { R4:{w:102,h:152,label:"4R"}, R5:{w:127,h:178,label:"5R"}, R6:{w:152,h:203,label:"6R"}, R8:{w:203,h:254,label:"8R"}, A4:{w:210,h:297,label:"A4"}, A5:{w:148,h:210,label:"A5"} };
