@@ -1926,41 +1926,60 @@ function scanContrastStretch(sctx, cv){
   sctx.putImageData(img, 0, 0);
 }
 function scanBlackWhite(sctx, cv){
-  // تحويل أحادي نقي بلا أي تصحيح إضاءة قبلي وبلا متوسط مموّه للخلفية:
-  // التصحيح القبلي كان يقدّر الإضاءة بمتوسط تلوّثه الظلال الداكنة حول المستمسك
-  // (طاولة/خلفية فوق الحافة العليا)، فيرفع السطر الخفيف أعلى الصفحة حتى يكاد يطابق
-  // الورق، ثم يأتي تقدير الخلفية بالمتوسط المموّه فيهبط عند السطر نفسه فيُمسح تماماً.
-  // هنا تُقدَّر خلفية كل منطقة بأقصى رمادي فيها — مستوى الورق نفسه؛ فالخطوط والحروف
-  // أغمق من الورق دائماً ولا ترفع التقدير أبداً، والظلال حول المستمسك لا تخفضه عند
-  // الحافة. ويُقاس كل بكسل على فرقه عن ورق منطقته: فرق ≤7 ورقٌ فيبقى أبيض نقياً 255،
-  // وأي فرق أكبر يُغمَّق بمنحنى جذري سريع — سطر خفيف فرقه 15–20 درجة يخرج رمادياً
-  // داكناً واضحاً أينما كان موضعه، والسطر العلوي مثل أي سطر آخر تماماً.
+  // تحويل أحادي نقي. المشكلة المتبقية بعد الإصلاحات السابقة: سطر ملوّن خفيف
+  // (أزرق/وردي/أصفر باهت) فرقُ لمعانه عن الورق ضئيل، فيخرج باهتاً مهما ضُبط منحنى
+  // اللمعان وحده. الحل: لا يُقاس البكسل بلمعانه فقط، بل بثلاثة فروق عن ورق منطقته
+  // ويُؤخذ أكبرها:
+  //   ١) فرق اللمعان: ورق المنطقة − لمعان البكسل.
+  //   ٢) فرق أفتح قناة (min-channel): ورق المنطقة − أصغر قنوات البكسل. أي خط ملوّن
+  //      يهبط بقناة واحدة على الأقل هبوطاً كبيراً حتى لو بقي لمعانه قريباً من الورق.
+  //   ٣) فرق التشبّع: تشبّع البكسل فوق تشبّع الورق شبه المعدوم، مضروباً بمعامل —
+  //      يلتقط الخطوط المشبّعة التي قنواتها كلها فاتحة.
+  // مستوى ورق كل منطقة يُقدَّر محلياً (أقصى لمعان وأقصى قناة صغرى في الخلية)، فلا
+  // تلوّثه الظلال حول المستمسك ولا تخفضه الحواف. فرق ≤7 ورقٌ فيبقى أبيض نقياً 255،
+  // وأي فرق أكبر يُغمَّق بمنحنى جذري سريع — السطر الملوّن الخفيف يخرج داكناً واضحاً
+  // أينما كان موضعه، والسطر العلوي مثل أي سطر آخر تماماً.
   var img; try{ img = sctx.getImageData(0, 0, cv.width, cv.height); }catch(e){ return; }
-  var w = cv.width, h = cv.height, d = img.data, n = w * h, gray = new Float32Array(n), j = 0, i;
-  for(i=0;i<d.length;i+=4, j++) gray[j] = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
-  // شبكة خلايا: أقصى رمادي في كل خلية = مستوى ورق تلك المنطقة
+  var w = cv.width, h = cv.height, d = img.data, n = w * h, j = 0, i;
+  var lum = new Float32Array(n), mnCh = new Float32Array(n), satA = new Float32Array(n);
+  for(i=0;i<d.length;i+=4, j++){
+    var r = d[i], g = d[i+1], b = d[i+2];
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    lum[j] = 0.299*r + 0.587*g + 0.114*b;
+    mnCh[j] = mn;
+    satA[j] = mx > 0 ? (mx - mn) / mx : 0;
+  }
+  // شبكة خلايا: أقصى لمعان وأقصى قناة صغرى في كل خلية = مستوى ورق تلك المنطقة
   var cols = 36, rows = Math.max(8, Math.round(36 * h / w));
   var cellW = w / cols, cellH = h / rows;
-  var cmax = new Float32Array(cols * rows);
+  var cLum = new Float32Array(cols * rows), cMn = new Float32Array(cols * rows);
   for(var y=0; y<h; y++){
     var ry = Math.min(rows - 1, Math.floor(y / cellH)), ro = ry * cols, xo = y * w;
     for(var x=0; x<w; x++){
-      var cxi = Math.min(cols - 1, Math.floor(x / cellW)), gv0 = gray[xo + x];
-      if(gv0 > cmax[ro + cxi]) cmax[ro + cxi] = gv0;
+      var cxi = Math.min(cols - 1, Math.floor(x / cellW)), ci = ro + cxi, pj = xo + x;
+      if(lum[pj] > cLum[ci]) cLum[ci] = lum[pj];
+      if(mnCh[pj] > cMn[ci]) cMn[ci] = mnCh[pj];
     }
   }
   // تنعيم خفيف لقيم الخلايا (مزج 50% مع متوسط الجيران) حتى لا تظهر درجات عند حدود الخلايا
-  var cmaxS = new Float32Array(cols * rows);
+  var cLumS = new Float32Array(cols * rows), cMnS = new Float32Array(cols * rows);
   for(var cy=0; cy<rows; cy++) for(var ccx=0; ccx<cols; ccx++){
-    var sum = 0, cnt = 0;
+    var sumL = 0, sumM = 0, cnt = 0;
     for(var ddy=-1; ddy<=1; ddy++) for(var ddx=-1; ddx<=1; ddx++){
       var nx = ccx + ddx, ny = cy + ddy;
       if(nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
-      sum += cmax[ny * cols + nx]; cnt++;
+      sumL += cLum[ny * cols + nx]; sumM += cMn[ny * cols + nx]; cnt++;
     }
-    cmaxS[cy * cols + ccx] = cmax[cy * cols + ccx] * 0.5 + (sum / cnt) * 0.5;
+    var self = cy * cols + ccx;
+    cLumS[self] = cLum[self] * 0.5 + (sumL / cnt) * 0.5;
+    cMnS[self] = cMn[self] * 0.5 + (sumM / cnt) * 0.5;
   }
-  // استيفاء ثنائي الخطية لمستوى الورق عند كل بكسل، ثم التحويل
+  // استيفاء ثنائي الخطية لمستوى الورق (لمعاناً وقناةً صغرى) عند كل بكسل، ثم التحويل
+  function bilin(arr, x0c, x1c, y0c, y1c, tx, ty){
+    var tI = arr[y0c * cols + x0c] * (1 - tx) + arr[y0c * cols + x1c] * tx;
+    var bI = arr[y1c * cols + x0c] * (1 - tx) + arr[y1c * cols + x1c] * tx;
+    return tI * (1 - ty) + bI * ty;
+  }
   j = 0;
   for(var py=0; py<h; py++){
     var fy = (py + 0.5) / cellH - 0.5, y0 = Math.floor(fy), ty = fy - y0;
@@ -1968,14 +1987,18 @@ function scanBlackWhite(sctx, cv){
     for(var px=0; px<w; px++, j++){
       var fx = (px + 0.5) / cellW - 0.5, x0 = Math.floor(fx), tx = fx - x0;
       var x0c = Math.max(0, Math.min(cols - 1, x0)), x1c = Math.max(0, Math.min(cols - 1, x0 + 1));
-      var topI = cmaxS[y0c * cols + x0c] * (1 - tx) + cmaxS[y0c * cols + x1c] * tx;
-      var botI = cmaxS[y1c * cols + x0c] * (1 - tx) + cmaxS[y1c * cols + x1c] * tx;
-      var local = topI * (1 - ty) + botI * ty;
-      var gv = gray[j], bwv, ii = j * 4;
+      var locLum = bilin(cLumS, x0c, x1c, y0c, y1c, tx, ty);
+      var locMn = bilin(cMnS, x0c, x1c, y0c, y1c, tx, ty);
+      var gv = lum[j], bwv, ii = j * 4;
       if(gv <= 95){
         bwv = 0; // داكن أصلاً (حبر/خط قوي) — يبقى أسود
       } else {
-        var diff = local - gv;
+        // أكبر الفروق الثلاثة عن ورق المنطقة هو ما يقرر الدكنة
+        var diff = locLum - gv;
+        var dMn = locMn - mnCh[j];
+        if(dMn > diff) diff = dMn;
+        var dSat = (satA[j] - 0.05) * 130; // الورق تشبّعه ~0.05 أو أقل؛ ما فوقه لونٌ خطّي
+        if(dSat > diff) diff = dSat;
         if(diff <= 7) bwv = 255;
         else {
           var t = Math.min(1, (diff - 7) / 32);
