@@ -708,15 +708,12 @@
   #psFrame{position:relative; overflow:hidden; background:#fff; touch-action:none; box-shadow:0 8px 30px rgba(0,0,0,.5); flex:none;}
   #psCanvas{position:absolute; display:block;}
   #psBefore{position:absolute; display:none; pointer-events:none;}
-  #psSuitCv{position:absolute; inset:0; pointer-events:none;}
   .ps-toggle.on{background:var(--red); border-color:var(--red); color:#fff;}
   .ps-colors{display:flex; gap:12px; flex-wrap:wrap; align-items:center;}
   .ps-colors label{font-size:13px; font-weight:700; color:#cfc9cf; display:inline-flex; align-items:center; gap:6px;}
   .ps-colors input[type="color"]{width:44px; height:36px; min-height:36px; border:1px solid #454046; border-radius:8px; background:#2a272b; padding:2px; cursor:pointer;}
   .side-btns{display:inline-flex; gap:6px; align-items:center;}
   .side-btns .btn.on{background:var(--red); border-color:var(--red); color:#fff;}
-  .cloth-tabs{display:flex; gap:8px; flex-wrap:wrap;}
-  .cloth-tabs .ed-btn.on{background:var(--red); border-color:var(--red); color:#fff;}
   .ps-grid-form{display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px 14px;}
   .ps-grid-form label{font-size:13px; font-weight:700; color:#cfc9cf; display:flex; flex-direction:column; gap:3px;}
   .ps-grid-form input[type="number"], .ps-grid-form select{background:#2a272b; color:#fff; border:1px solid #454046; border-radius:8px; padding:7px 9px; font-weight:700; min-height:40px;}
@@ -730,7 +727,7 @@
 <div class="editor-overlay" id="photoStudio">
   <div class="ed-top">
     <button class="ed-btn" id="psCancel">✕ إغلاق</button>
-    <span class="title">صورة معاملة — خلفية بيضاء ‎#FFFFFF‎</span>
+    <span class="title">صورة معاملة</span>
     <span class="queue-note" id="psStatus" style="color:#ffd9db;"></span>
     <div class="spacer"></div>
     <button class="ed-btn" id="psUndo">↩ تراجع</button>
@@ -739,7 +736,6 @@
   <div class="ps-stage"><div id="psFrame">
     <canvas id="psCanvas"></canvas>
     <img id="psBefore" alt="الصورة قبل إزالة الخلفية">
-    <canvas id="psSuitCv"></canvas>
   </div></div>
   <div class="ed-controls">
     <div class="ed-row">
@@ -750,72 +746,25 @@
       <span class="ps-info" id="psInfo"></span>
     </div>
     <div class="ps-sec">
-      <div class="ps-sec-t">① إزالة الخلفية — تصبح أبيض نقي ‎#FFFFFF‎ فقط، والصورة تبقى كاملة كما هي بدون أي قصّ</div>
+      <div class="ps-sec-t">الخلفية — أبيض نقي ‎#FFFFFF‎ فقط، والصورة كاملة كما هي بدون أي قصّ</div>
       <div class="ed-row">
-        <button class="ed-btn red" id="psRemoveBg">✦ إزالة الخلفية للأبيض النقي</button>
-        <button class="ed-btn ps-toggle" data-tool="pan" id="psToolPan">✋ تحريك وتكبير</button>
+        <button class="ed-btn red" id="psRemoveBg">✦ إزالة الخلفية</button>
         <button class="ed-btn ps-toggle" data-tool="erase" id="psToolErase">🧽 فرشاة مسح للأبيض</button>
         <button class="ed-btn ps-toggle" data-tool="restore" id="psToolRestore">↺ فرشاة استرجاع</button>
-        <button class="ed-btn ps-toggle" id="psEnhance">✨ تحسين تلقائي</button>
       </div>
       <div class="ed-sliders">
         <label>حساسية الإزالة <span id="psTolVal">24</span><input type="range" id="psTol" min="6" max="70" value="24"></label>
-        <label>تبييض الصورة <span id="psWhtVal">0%</span><input type="range" id="psWht" min="0" max="100" value="0"></label>
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
-        <label>تكبير / تصغير الصورة <span id="psZoomVal">100%</span><input type="range" id="psZoom" min="55" max="140" value="100"></label>
       </div>
     </div>
     <div class="ps-sec">
-      <div class="ps-sec-t">② تلبيس الملابس (اختياري — مطفأ)</div>
-      <div class="ed-row cloth-tabs" id="psClothTabs" role="group" aria-label="نوع الملابس">
-        <button class="ed-btn on" data-cloth="men" type="button">👔 رجال</button>
-        <button class="ed-btn" data-cloth="women" type="button">👩 نساء</button>
-        <button class="ed-btn" data-cloth="kids" type="button">🧒 أطفال</button>
-      </div>
+      <div class="ps-sec-t">التصدير — PNG ‏(600dpi)‎ أو نسخ على الورقة بالمقاس المختار</div>
       <div class="ed-row">
-        <button class="ed-btn ps-toggle" id="psSuitOn">🤵 القاط: متوقف (اختياري)</button>
-        <label style="color:#cfc9cf; font-size:13px; font-weight:700;">نوع القاط
-          <select id="psPreset" style="background:#2a272b; color:#fff; border-color:#454046;">
-            <option value="black-red" selected>قاط أسود + قميص أبيض + رباط أحمر</option>
-            <option value="navy-blue">قاط كحلي + قميص أبيض + رباط أزرق</option>
-            <option value="gray-dark">قاط رمادي + قميص فاتح + رباط غامق</option>
-            <option value="black-blue">قاط أسود + قميص أبيض + رباط أزرق</option>
-            <option value="brown-gold">قاط بني + قميص كريمي + رباط ذهبي</option>
-            <option value="charcoal-burgundy">قاط فحمي + قميص أبيض + رباط عنابي</option>
-            <option value="darkgreen">قاط أخضر غامق + قميص أبيض + رباط أخضر</option>
-            <option value="lightgray">قاط رمادي فاتح + قميص أبيض + رباط كحلي</option>
-            <option value="black-notie">قاط أسود + قميص أبيض — بدون رباط</option>
-            <option value="navy-notie">قاط كحلي + قميص أبيض — بدون رباط</option>
-            <option value="custom">ألوان مخصصة 👇</option>
-          </select>
-        </label>
+        <button class="ed-btn red" id="psDl">⬇ تنزيل PNG بالمقاس المختار</button>
+        <button class="ed-btn" id="psPlace">📄 وضع النسخ على الورقة</button>
       </div>
-      <div class="ps-colors">
-        <label>القاط <input type="color" id="psColSuit" value="#17181c"></label>
-        <label>القميص <input type="color" id="psColShirt" value="#ffffff"></label>
-        <label>الرباط <input type="color" id="psColTie" value="#a41623"></label>
-      </div>
-      <div class="ed-sliders">
-        <label>موضع القاط (أعلى / أسفل) <span id="psSuitPosVal">68%</span><input type="range" id="psSuitPos" min="38" max="85" value="68"></label>
-        <label>حجم القاط <span id="psSuitScaleVal">108%</span><input type="range" id="psSuitScale" min="85" max="135" value="108"></label>
-      </div>
-    </div>
-    <div class="ps-sec">
-      <div class="ps-sec-t">③ التصدير — أعلى دقة PNG ‏(600dpi)‎ أو نسخ على الورقة</div>
-      <div class="ed-row">
-        <label style="color:#cfc9cf; font-size:13px; font-weight:700;">عدد النسخ
-          <select id="psCopies" style="background:#2a272b; color:#fff; border-color:#454046;">
-            <option value="auto" selected>تلقائي (6 أو 8 أو 9 حسب المقاس)</option>
-            <option value="4">4 نسخ</option>
-            <option value="6">6 نسخ</option>
-            <option value="8">8 نسخ</option>
-            <option value="9">9 نسخ (3×3)</option>
-            <option value="12">12 نسخة</option>
-          </select>
-        </label>
-        <button class="ed-btn ps-toggle on" id="psCut">✂ خطوط قص: تعمل</button>
-      </div>
-      <div class="ps-sec-t" style="margin-top:6px;">شبكة الطباعة على ورق صور R — عدّادات حيّة</div>
+      <span class="ps-info" id="psOutInfo"></span>
+      <div class="ps-sec-t" style="margin-top:6px;">شبكة على ورق صور R</div>
       <div class="ps-grid-form">
         <label>مقاس ورق الصور
           <select id="psGridPaper">
@@ -837,15 +786,6 @@
         <button class="ed-btn red" id="psGridPlace">📄 وضع الشبكة على ورقة R بالمقاس الحقيقي</button>
         <button class="ed-btn" id="psGridSync">↺ مطابقة مقاس الصورة الحالي</button>
       </div>
-      <div class="ed-row">
-        <button class="ed-btn red" id="psDl6">⬇ PNG ‏«6 صور» 35×45</button>
-        <button class="ed-btn red" id="psDl8">⬇ PNG ‏«8 صور» 28×34</button>
-        <button class="ed-btn red" id="psDl9">⬇ PNG ‏«9 صور» 35×45 (3×3)</button>
-        <button class="ed-btn" id="psPlace6">📄 وضع «6 صور» على الورقة</button>
-        <button class="ed-btn" id="psPlace8">📄 وضع «8 صور» على الورقة</button>
-        <button class="ed-btn" id="psPlace9">📄 وضع «9 صور» 3×3 على الورقة</button>
-      </div>
-      <span class="ps-info" id="psOutInfo"></span>
     </div>
   </div>
 </div>
@@ -1813,7 +1753,7 @@ function detectQuadFromColorData(data, w, h){
       var cl = clusters[c], dr = r-cl.r, dg = g-cl.g, db = b-cl.b;
       if(dr*dr + dg*dg + db*db < 42*42){ found = c; break; }
     }
-    if(found < 0){ if(clusters.length < 14) clusters.push({r:r, g:g, b:b, n:1}); }
+    if(found < 0){ if(clusters.length < 22) clusters.push({r:r, g:g, b:b, n:1}); }
     else { var cc = clusters[found]; cc.n++; cc.r += (r-cc.r)/cc.n; cc.g += (g-cc.g)/cc.n; cc.b += (b-cc.b)/cc.n; }
   }
   if(!clusters.length) return null;
@@ -1831,7 +1771,7 @@ function detectQuadFromColorData(data, w, h){
   if(!cands.length) return null;
   cands.sort(function(a,b){ return b.area - a.area; });
   var top = cands[0];
-  if(top.fill < 0.55) return null;
+  if(top.fill < 0.48) return null;
   return { quad: top.quad, area: top.area, minx: top.minx, miny: top.miny, maxx: top.maxx, maxy: top.maxy };
 }
 function solveLinear(A, b){
@@ -1901,6 +1841,16 @@ function runAutoDetect(img){
     var containsCenter = gcx >= colorQ.minx-4 && gcx <= colorQ.maxx+4 && gcy >= colorQ.miny-4 && gcy <= colorQ.maxy+4;
     if(containsCenter && cArea > gArea * 1.04 && colorQ.miny <= gMinY + 4){
       return colorQ.quad.map(function(p){ return { x: p.x/w, y: p.y/h }; });
+    }
+    /* دمج الغلافين: إن امتدّ المرشّح اللوني فوق مرشّح الرمادي امتداداً واضحاً مع تداخل أفقي
+       واسع، فالأعلى شريط ملوّن (أزرق) من نفس المستمسك توقّف عنده كشف السطوع — نأخذ الغلاف
+       المحدّب لنقاط الرباعيين معاً فيشمل الشريطَ وجسمَ البطاقة في قصٍّ واحد كامل */
+    var overlapW = Math.min(colorQ.maxx, gMaxX) - Math.max(colorQ.minx, gMinX);
+    if(colorQ.miny < gMinY - h * 0.02 && overlapW > (gMaxX - gMinX) * 0.55){
+      var hullPts = simplifyToQuad(convexHull(quad.concat(colorQ.quad)));
+      if(hullPts.length === 4){
+        return orderCorners(hullPts).map(function(p){ return { x: p.x/w, y: p.y/h }; });
+      }
     }
   }
   if(!quad) return null;
@@ -2506,7 +2456,7 @@ $("exportMenu").addEventListener("click", async function(e){
 
 /* ---------- حفظ / فتح المشروع ---------- */
 $("btnSaveProj").addEventListener("click", function(){
-  var proj = { app:"iraqi-documents-a4-studio", version:1, pageKey:pageKey, items:items, customTemplates:customTemplates };
+  var proj = { app:"iraqi-documents-a4-studio", version:(typeof SAVE_SCHEMA !== "undefined" ? SAVE_SCHEMA : 3), pageKey:pageKey, items:items, customTemplates:customTemplates };
   downloadBlob(new Blob([JSON.stringify(proj)], {type:"application/json"}), "mashroo-mustamsakat.json");
   toast("تم حفظ المشروع كملف على جهازك");
 });
@@ -2519,7 +2469,9 @@ $("projInput").addEventListener("change", function(){
     try{
       var p = JSON.parse(r.result);
       if(!p || !Array.isArray(p.items)) throw new Error("bad");
-      items = p.items; pageKey = PAGE_SIZES[p.pageKey] ? p.pageKey : "A4";
+      /* ملفات المشاريع القديمة أيضاً: عناصر الصورة الشخصية من ما قبل الإصلاح لا تُستعاد أبداً */
+      items = (typeof sanitizeProjectItems === "function") ? sanitizeProjectItems(p.items) : p.items;
+      pageKey = PAGE_SIZES[p.pageKey] ? p.pageKey : "A4";
       $("pageSize").value = pageKey;
       if(Array.isArray(p.customTemplates)){ customTemplates = p.customTemplates; saveCustom(); }
       zCounter = items.reduce(function(m, o){ return Math.max(m, o.z || 0); }, 0) + 1;
@@ -2543,6 +2495,24 @@ renderTemplates();
    هامش الطباعة، تصدير/استيراد القوالب المخصصة
    ========================================================= */
 var __autosaveTimer = null, __restoring = false;
+/* إصدار مخطط الحفظ الحالي. أي حفظ تلقائي أقدم من هذا الإصدار يُحذف فور رؤيته ولا يُستعاد
+   أبداً: الحفظات القديمة قد تحمل عناصر صورة شخصية رُكّبت بشيفرة ما قبل الإصلاح (قصّ بيضاوي
+   مدسوس داخل بيانات الصورة نفسها، تأطير يقصّ الوجه، بقايا رمادية) — واسترجاعها يعيد العيب
+   نفسه مهما صلحت الشيفرة الحالية، ثم يعيد الحفظُ التلقائي حفظَها من جديد إلى الأبد */
+var SAVE_SCHEMA = 3;
+function isPersonalItem(it){
+  if(!it) return false;
+  if(it.personal) return true;
+  var n = String(it.name || "");
+  if(n.indexOf("صورة شبكة") === 0 || n.indexOf("صورة معاملة") >= 0) return true;
+  return (n.indexOf("35×45") >= 0 || n.indexOf("28×34") >= 0) && n.indexOf("صور") >= 0;
+}
+/* عناصر الصورة الشخصية لا تُستعاد إلا إذا حملت ختم إصدار الإصلاح الحالي (pf) — عنصر شخصي
+   بلا ختم هو بالضرورة من حفظ سابق للإصلاح فيُسقَط، وتبقى المستمسكات العادية كما هي */
+function sanitizeProjectItems(list){
+  if(!Array.isArray(list)) return [];
+  return list.filter(function(it){ return !(isPersonalItem(it) && it.pf !== SAVE_SCHEMA); });
+}
 function idbOpen(){
   return new Promise(function(res, rej){
     var rq = indexedDB.open("iqstudio-db", 1);
@@ -2585,13 +2555,13 @@ window.__scheduleAutosave = function(){
   __autosaveTimer = setTimeout(function(){
     if(!items.length){ if(__sawItems) idbDel("project").catch(function(){}); return; }
     __sawItems = true;
-    var proj = { app:"iraqi-documents-a4-studio", version:1, pageKey:pageKey, items:items, customTemplates:customTemplates, savedAt:Date.now() };
+    var proj = { app:"iraqi-documents-a4-studio", version:SAVE_SCHEMA, pageKey:pageKey, items:items, customTemplates:customTemplates, savedAt:Date.now() };
     idbSet("project", JSON.stringify(proj)).catch(function(){});
   }, 900);
 };
 function applyProject(p){
   __restoring = true;
-  items = p.items || [];
+  items = sanitizeProjectItems(p.items || []);
   pageKey = PAGE_SIZES[p.pageKey] ? p.pageKey : "A4";
   $("pageSize").value = pageKey;
   if(Array.isArray(p.customTemplates)){ customTemplates = p.customTemplates; saveCustom(); renderTemplates(); }
@@ -2604,7 +2574,17 @@ function applyProject(p){
 $("btnRecover").addEventListener("click", function(){
   idbGet("project").then(function(raw){
     if(!raw){ toast("لا يوجد حفظ تلقائي"); return; }
-    try{ applyProject(JSON.parse(raw)); $("recoverBar").classList.remove("show"); toast("تمت استعادة عملك المحفوظ تلقائياً"); }
+    try{
+      var p = JSON.parse(raw);
+      if(!p || p.version !== SAVE_SCHEMA){
+        // حفظ من إصدار سابق للإصلاح: يُحذف ولا يُستعاد — عناصره الشخصية قد تحمل العيب القديم مدسوساً في بياناتها
+        idbDel("project").catch(function(){});
+        $("recoverBar").classList.remove("show");
+        toast("تم حذف حفظ قديم غير متوافق — ابدأ من جديد");
+        return;
+      }
+      applyProject(p); $("recoverBar").classList.remove("show"); toast("تمت استعادة عملك المحفوظ تلقائياً");
+    }
     catch(e){ toast("الحفظ التلقائي تالف"); }
   }).catch(function(){ toast("تعذّرت قراءة الحفظ التلقائي"); });
 });
@@ -2621,7 +2601,14 @@ $("btnDiscardSave").addEventListener("click", discardAutosave);
     if(!raw) return;
     try{
       var p = JSON.parse(raw);
-      if(p && Array.isArray(p.items) && p.items.length) $("recoverBar").classList.add("show");
+      if(!p || !Array.isArray(p.items)) return;
+      if(p.version !== SAVE_SCHEMA){
+        // تطهير استباقي عند الإقلاع: حفظ ما قبل الإصلاح يُمحى من الجهاز فوراً ولا يُعرَض للاستعادة أبداً
+        idbDel("project").catch(function(){});
+        return;
+      }
+      if(sanitizeProjectItems(p.items).length) $("recoverBar").classList.add("show");
+      else idbDel("project").catch(function(){});
     }catch(e){}
   }).catch(function(){});
 })();
@@ -2770,6 +2757,34 @@ function bgRemovePure(data, w, h, tol){
     if(y<h-1) pushReach(i+w);
   }
   for(i=0;i<n;i++) if(mask[i] && !reach[i]) mask[i] = 0;
+  /* تمريرة البقايا الرمادية: جدارٌ في ظلّ أو إضاءة غير مستوية يتدرّج لونه ببطء فيبتعد عن
+     ألوان حدود الصورة ويقف الفيضُ الأول دونه، فتبقى بقع رمادية خلف الشخص. هنا فيض ثانٍ
+     «متسلسل»: ينطلق من قناع الخلفية الحالي ويعبر إلى الجار فقط إن كان قريباً لونياً من
+     البكسل الذي جاء منه (خطوة صغيرة) — فيعبر التدرّج مهما امتدّ، ولا يعبر حدّاً حادّاً
+     نحو الشخص. وشروط إضافية على كل خطوة: قريب من الرمادي (انحراف لوني صغير)، مشرق،
+     وضمن مسافة معقولة من عناقيد الخلفية، وحارس الإظلام في distBgGuarded يحمي الشعر
+     والملابس الداكنة، والبشرة ملوّنة فانحرافها أكبر من الحدّ — فلا يُمسّ الشخص نفسه */
+  var growD2 = Math.pow(tolD * 2.3, 2), stepD2 = Math.pow(tol * 1.25, 2);
+  sp = 0;
+  for(i=0;i<n;i++) if(mask[i]) stack[sp++] = i;
+  function tryChain(j, fromO){
+    if(mask[j]) return;
+    var jo = j*4, rg = data[jo], gg = data[jo+1], bg2 = data[jo+2];
+    var mxg = Math.max(rg, gg, bg2), mng = Math.min(rg, gg, bg2);
+    if(mxg - mng > 32 || mng < 100) return;
+    if(distBgGuarded(jo) > growD2) return;
+    var dr = rg - data[fromO], dg = gg - data[fromO+1], db = bg2 - data[fromO+2];
+    if(dr*dr + dg*dg + db*db > stepD2) return;
+    mask[j] = 1; stack[sp++] = j;
+  }
+  while(sp>0){
+    i = stack[--sp]; x = i % w; y = (i / w)|0;
+    var io = i*4;
+    if(x>0) tryChain(i-1, io);
+    if(x<w-1) tryChain(i+1, io);
+    if(y>0) tryChain(i-w, io);
+    if(y<h-1) tryChain(i+w, io);
+  }
   // الإخراج: الخلفية أبيض نقي #FFFFFF خالص، وتنعيم خفيف جداً لحواف المقدمة الملاصقة فقط (لا يأكل الشعر)
   var out = new Uint8ClampedArray(data), bgCount = 0;
   for(i=0;i<n;i++){
@@ -2794,212 +2809,18 @@ function bgRemovePure(data, w, h, tol){
 }
 /* === BGPURE-END === */
 
-function shadeHex(hex, f){
-  var n = parseInt(hex.slice(1), 16), r=(n>>16)&255, g=(n>>8)&255, b=n&255;
-  function m(c){ return Math.max(0, Math.min(255, Math.round(f < 1 ? c*f : c + (255-c)*(f-1)))); }
-  return "rgb(" + m(r) + "," + m(g) + "," + m(b) + ")";
-}
-/* رسم القاط كأشكال متجهية: أكتاف تملأ العرض، طيّات صدر، ياقة قميص، عقدة ورباط، جيب وظلال خفيفة */
-function drawSuit(ctx, W, H, o){
-  var cx = W/2, T = o.top, Hs = H - T;
-  if(Hs < 8) return;
-  ctx.save();
-  ctx.translate(cx, 0); ctx.scale(o.scale, 1); ctx.translate(-cx, 0);
-  var neckHalf = o.type === "kids" ? W*0.082 : (o.type === "women" ? W*0.118 : W*0.105);
-  // ظل الرقبة الناعم فوق الصورة عند خط القاط
-  var g0 = ctx.createRadialGradient(cx, T, 2, cx, T, W*0.17);
-  g0.addColorStop(0, "rgba(0,0,0,0.20)"); g0.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = g0;
-  ctx.fillRect(cx - W*0.17, T - Hs*0.12, W*0.34, Hs*0.26);
-  // جسم القاط — الأكتاف تصل إلى الحافتين
-  var g = ctx.createLinearGradient(0, T, 0, H);
-  g.addColorStop(0, shadeHex(o.suit, 1.14)); g.addColorStop(0.45, o.suit); g.addColorStop(1, shadeHex(o.suit, 0.8));
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(-W*0.06, H+2);
-  ctx.lineTo(-W*0.06, T + Hs*0.15);
-  ctx.quadraticCurveTo(cx - neckHalf*1.6, T + Hs*0.02, cx - neckHalf, T);
-  ctx.lineTo(cx + neckHalf, T);
-  ctx.quadraticCurveTo(cx + neckHalf*1.6, T + Hs*0.02, W*1.06, T + Hs*0.15);
-  ctx.lineTo(W*1.06, H+2);
-  ctx.closePath(); ctx.fill();
-  // القميص — فتحة V تنزل حتى الأسفل
-  var gs = ctx.createLinearGradient(0, T, 0, H);
-  gs.addColorStop(0, shadeHex(o.shirt, 1)); gs.addColorStop(1, shadeHex(o.shirt, 0.92));
-  ctx.fillStyle = gs;
-  ctx.beginPath();
-  ctx.moveTo(cx - neckHalf, T);
-  ctx.lineTo(cx + neckHalf, T);
-  ctx.lineTo(cx + W*0.048, H+2);
-  ctx.lineTo(cx - W*0.048, H+2);
-  ctx.closePath(); ctx.fill();
-  // ظل خفيف على جانبي القميص
-  ctx.fillStyle = "rgba(0,0,0,0.06)";
-  ctx.beginPath();
-  ctx.moveTo(cx - neckHalf, T); ctx.lineTo(cx - neckHalf*0.55, T); ctx.lineTo(cx - W*0.02, H+2); ctx.lineTo(cx - W*0.048, H+2);
-  ctx.closePath(); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(cx + neckHalf, T); ctx.lineTo(cx + neckHalf*0.55, T); ctx.lineTo(cx + W*0.02, H+2); ctx.lineTo(cx + W*0.048, H+2);
-  ctx.closePath(); ctx.fill();
-  // طيّتا الصدر (لابيل)
-  function lapel(sign){
-    var gl2 = ctx.createLinearGradient(cx, T, cx + sign*W*0.3, T + Hs*0.4);
-    gl2.addColorStop(0, shadeHex(o.suit, 0.94)); gl2.addColorStop(1, shadeHex(o.suit, 0.78));
-    ctx.fillStyle = gl2;
-    ctx.beginPath();
-    ctx.moveTo(cx + sign*neckHalf, T);
-    ctx.lineTo(cx + sign*W*0.315, T + Hs*0.44);
-    ctx.lineTo(cx + sign*W*0.06, T + Hs*0.36);
-    ctx.lineTo(cx + sign*W*0.018, T + Hs*0.10);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = "rgba(0,0,0,0.28)"; ctx.lineWidth = Math.max(1, W*0.0022);
-    ctx.stroke();
-    // طيّة داخلية ثانية
-    ctx.fillStyle = shadeHex(o.suit, 0.88);
-    ctx.beginPath();
-    ctx.moveTo(cx + sign*neckHalf*0.98, T + Hs*0.03);
-    ctx.lineTo(cx + sign*W*0.20, T + Hs*0.40);
-    ctx.lineTo(cx + sign*W*0.075, T + Hs*0.335);
-    ctx.lineTo(cx + sign*W*0.03, T + Hs*0.10);
-    ctx.closePath(); ctx.fill();
-  }
-  lapel(-1); lapel(1);
-  // ياقة القميص
-  function collar(sign){
-    ctx.fillStyle = shadeHex(o.shirt, 1);
-    ctx.beginPath();
-    ctx.moveTo(cx + sign*neckHalf, T - 1);
-    ctx.lineTo(cx + sign*W*0.008, T + Hs*0.135);
-    ctx.lineTo(cx + sign*neckHalf*0.42, T + Hs*0.165);
-    ctx.lineTo(cx + sign*neckHalf*0.94, T + Hs*0.05);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = "rgba(0,0,0,0.20)"; ctx.lineWidth = Math.max(1, W*0.002);
-    ctx.stroke();
-  }
-  collar(-1); collar(1);
-  if(o.type === "women"){
-    // بلوزة نسائية: فتحة رقبة مقوّسة ناعمة + أزرار صغيرة بدل الرباط
-    ctx.fillStyle = shadeHex(o.shirt, 0.97);
-    ctx.beginPath();
-    ctx.moveTo(cx - neckHalf*0.92, T + Hs*0.02);
-    ctx.quadraticCurveTo(cx, T + Hs*0.30, cx + neckHalf*0.92, T + Hs*0.02);
-    ctx.lineTo(cx + W*0.030, H + 2);
-    ctx.lineTo(cx - W*0.030, H + 2);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "rgba(0,0,0,0.35)";
-    [0.42, 0.60, 0.78].forEach(function(f){
-      ctx.beginPath(); ctx.arc(cx, T + Hs*f, Math.max(1.6, W*0.006), 0, Math.PI*2); ctx.fill();
-    });
-  }
-  // الرباط: عقدة + نصل (رجال وأطفال — للأطفال أضيق وأقصر)
-  if(o.tie && o.type !== "women"){
-    var tieK = o.type === "kids" ? 0.72 : 1;
-    var gt = ctx.createLinearGradient(cx - W*0.05, 0, cx + W*0.05, 0);
-    gt.addColorStop(0, shadeHex(o.tie, 0.82)); gt.addColorStop(0.5, shadeHex(o.tie, 1.12)); gt.addColorStop(1, shadeHex(o.tie, 0.8));
-    ctx.fillStyle = gt;
-    ctx.beginPath(); // العقدة
-    ctx.moveTo(cx - W*0.034, T + Hs*0.012);
-    ctx.lineTo(cx + W*0.034, T + Hs*0.012);
-    ctx.lineTo(cx + W*0.025, T + Hs*0.105);
-    ctx.lineTo(cx - W*0.025, T + Hs*0.105);
-    ctx.closePath(); ctx.fill();
-    ctx.beginPath(); // النصل يتسع ثم يمتد حتى الأسفل
-    ctx.moveTo(cx - W*0.025, T + Hs*0.105);
-    ctx.lineTo(cx + W*0.025, T + Hs*0.105);
-    ctx.lineTo(cx + W*0.052, H + 2);
-    ctx.lineTo(cx - W*0.052, H + 2);
-    ctx.closePath(); ctx.fill();
-  }
-  // جيب الصدر
-  ctx.fillStyle = shadeHex(o.suit, 0.72);
-  var pw = W*0.125, ph2 = Math.max(2, Hs*0.022);
-  ctx.fillRect(cx + W*0.205, T + Hs*0.55, pw, ph2);
-  ctx.fillStyle = "rgba(255,255,255,0.10)";
-  ctx.fillRect(cx + W*0.205, T + Hs*0.55, pw, 1);
-  // ظل سفلي ناعم
-  var g3 = ctx.createLinearGradient(0, H - Hs*0.2, 0, H);
-  g3.addColorStop(0, "rgba(0,0,0,0)"); g3.addColorStop(1, "rgba(0,0,0,0.16)");
-  ctx.fillStyle = g3; ctx.fillRect(-W*0.06, H - Hs*0.2, W*1.12, Hs*0.2);
-  ctx.restore();
-}
-
-/* ---------- حالة الاستوديو ---------- */
-var PHOTO_SPECS = {
-  "6": { w:35, h:45, name:"6 صور — 35×45 مم", copies:6, file:"6-photos-35x45" },
-  "8": { w:28, h:34, name:"8 صور — 28×34 مم", copies:8, file:"8-photos-28x34" },
-  "9": { w:35, h:45, name:"9 صور — 35×45 مم (3×3)", copies:9, file:"9-photos-35x45-3x3", grid:3 }
-};
-var SUIT_PRESETS = {
-  "black-red":   { suit:"#17181c", shirt:"#ffffff", tie:"#a41623" },
-  "navy-blue":   { suit:"#1b2a4a", shirt:"#ffffff", tie:"#2456a6" },
-  "gray-dark":   { suit:"#5a5d63", shirt:"#eef1f4", tie:"#23242a" },
-  "black-blue":  { suit:"#17181c", shirt:"#ffffff", tie:"#2456a6" },
-  "brown-gold":  { suit:"#4a3220", shirt:"#fdf6e3", tie:"#b8860b" },
-  "charcoal-burgundy": { suit:"#2b2b2e", shirt:"#ffffff", tie:"#6d1220" },
-  "darkgreen":   { suit:"#17301f", shirt:"#ffffff", tie:"#1e5c34" },
-  "lightgray":   { suit:"#9aa0a6", shirt:"#ffffff", tie:"#1b2a4a" },
-  "black-notie": { suit:"#17181c", shirt:"#ffffff", tie:null },
-  "navy-notie":  { suit:"#1b2a4a", shirt:"#ffffff", tie:null },
-  "custom": null
-};
-var WOMEN_PRESETS = {
-  "w-black":   { suit:"#1c1c20", shirt:"#ffffff", tie:null, label:"بدلة نسائية سوداء + بلوزة بيضاء" },
-  "w-navy":    { suit:"#1e2c4e", shirt:"#f4f7fb", tie:null, label:"بدلة نسائية كحلية + بلوزة فاتحة" },
-  "w-gray":    { suit:"#5d6066", shirt:"#ffffff", tie:null, label:"بدلة نسائية رمادية + بلوزة بيضاء" },
-  "w-burgundy":{ suit:"#571c26", shirt:"#fdf3ee", tie:null, label:"بدلة نسائية عنابية + بلوزة كريمية" },
-  "w-beige":   { suit:"#a68d64", shirt:"#fffaf0", tie:null, label:"بدلة نسائية بيج + بلوزة عاجية" },
-  "w-teal":    { suit:"#14424a", shirt:"#ffffff", tie:null, label:"بدلة نسائية زمردية غامقة + بلوزة بيضاء" },
-  "custom": null
-};
-var KIDS_PRESETS = {
-  "k-navy":    { suit:"#1e2c4e", shirt:"#ffffff", tie:"#2456a6", label:"قاط أطفال كحلي + رباط أزرق" },
-  "k-black":   { suit:"#1c1c20", shirt:"#ffffff", tie:"#a41623", label:"قاط أطفال أسود + رباط أحمر" },
-  "k-gray":    { suit:"#5d6066", shirt:"#eef1f4", tie:"#23242a", label:"بدلة أطفال رمادية + رباط غامق" },
-  "k-school":  { suit:"#274036", shirt:"#ffffff", tie:"#7a1f1f", label:"زي مدرسي أخضر غامق + رباط عنابي" },
-  "k-notie":   { suit:"#1e2c4e", shirt:"#ffffff", tie:null, label:"قاط أطفال كحلي — بدون رباط" },
-  "custom": null
-};
-function clothPresets(tab){
-  if(tab === "women") return WOMEN_PRESETS;
-  if(tab === "kids") return KIDS_PRESETS;
-  return SUIT_PRESETS;
-}
-var MEN_PRESET_LABELS = {
-  "black-red":"قاط أسود + قميص أبيض + رباط أحمر", "navy-blue":"قاط كحلي + قميص أبيض + رباط أزرق",
-  "gray-dark":"قاط رمادي + قميص فاتح + رباط غامق", "black-blue":"قاط أسود + قميص أبيض + رباط أزرق",
-  "brown-gold":"قاط بني + قميص كريمي + رباط ذهبي", "charcoal-burgundy":"قاط فحمي + قميص أبيض + رباط عنابي",
-  "darkgreen":"قاط أخضر غامق + قميص أبيض + رباط أخضر", "lightgray":"قاط رمادي فاتح + قميص أبيض + رباط كحلي",
-  "black-notie":"قاط أسود + قميص أبيض — بدون رباط", "navy-notie":"قاط كحلي + قميص أبيض — بدون رباط",
-  "custom":"ألوان مخصصة 👇"
-};
-function populateClothPresets(tab, keepKey){
-  var sel = $("psPreset"); if(!sel) return;
-  var presets = clothPresets(tab);
-  sel.innerHTML = "";
-  Object.keys(presets).forEach(function(key){
-    var opt = document.createElement("option");
-    opt.value = key;
-    opt.textContent = tab === "men" ? (MEN_PRESET_LABELS[key] || key) : (key === "custom" ? "ألوان مخصصة 👇" : presets[key].label);
-    sel.appendChild(opt);
-  });
-  if(keepKey && presets[keepKey]) sel.value = keepKey;
-}
 var ps = {
   open:false, dataURL:null, srcW:0, srcH:0,
-  work:null, orig:null, tool:"pan", size:"6",
-  view:{ cx:0.5, cy:0.45, hFrac:1.0, ox:0, oy:0, dispScale:1 },
-  suitOn:false, suitTop:0.68, suitScale:1.08, clothTab:"men",
-  suit:"#17181c", shirt:"#ffffff", tie:"#a41623", tieOn:true,
+  work:null, orig:null, tool:"erase", size:"6",
+  view:{ cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 },
   enhance:false, white:0, cut:true, undoStack:[], redoStack:[]
 };
-/* لا تُستعاد أي تفضيلات محفوظة قديمة للقاط أو التكبير أبداً: تفضيلات سابقة خاطئة
-   (قاط مفعّل، موضع/حجم قاط، تكبير 210%) كانت تفرض نفسها على كل صورة جديدة وتغطي الوجه.
-   لذلك تُحذف نسخة «iqstudio_suit» القديمة من الجهاز ولا يُقرأ منها شيء إطلاقاً —
-   كل صورة جديدة تبدأ دائماً: قاط مطفأ، تكبير 100%، ومواضع افتراضية آمنة. */
+/* لا قاط ولا تلبيس ولا تكبير في الصورة الشخصية إطلاقاً: خلفية بيضاء نقية فقط،
+   والصورة كاملة كما هي، والمستخدم يختار القياس فقط. وأي تفضيلات قديمة محفوظة
+   على الجهاز تُحذف ولا يُقرأ منها شيء */
 try{ localStorage.removeItem("iqstudio_suit"); }catch(e){}
 function saveSuitPrefs(){
-  /* متعمّد: لا يُحفظ أي شيء — لا حالة القاط ولا موضعه ولا حجمه ولا التكبير،
-     حتى لا تتسرّب تفضيلات صورة سابقة إلى الصورة التالية أبداً */
+  /* متعمّد: لا يُحفظ أي شيء */
 }
 
 $("btnPhotoStudio").addEventListener("click", function(){ $("psFile").click(); });
@@ -3021,23 +2842,18 @@ async function openPhotoStudio(dataURL){
   ps.work = document.createElement("canvas"); ps.work.width = W; ps.work.height = H;
   ps.work.getContext("2d").drawImage(ps.orig, 0, 0);
   var cv = $("psCanvas"); cv.width = W; cv.height = H;
-  /* إعادة ضبط قسرية عند كل صورة جديدة — تتجاهل أي حالة سابقة تماماً:
-     القاط مطفأ دائماً، موضعه وحجمه افتراضيان، والتكبير 100% والإطار كامل،
+  /* إعادة ضبط عند كل صورة جديدة: الصورة كاملة كما هي بلا أي قصّ أو تكبير،
      والمقاس الافتراضي «6 صور» والمستخدم هو من يغيّره بنفسه إن أراد */
-  ps.suitOn = false;
-  ps.suitTop = 0.68; ps.suitScale = 1.08;
   ps.size = "6";
   $("psSize6").classList.add("on"); $("psSize8").classList.remove("on");
   var b9r = $("psSize9"); if(b9r) b9r.classList.remove("on");
-  $("psZoom").value = 100; $("psZoomVal").textContent = "100%";
-  ps.view = { cx:0.5, cy:0.5, hFrac:1.0, ox:0, oy:0, dispScale:1 };
+  ps.view = { cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 };
   ps.undoStack = []; ps.redoStack = [];
-  ps.enhance = false; $("psEnhance").classList.remove("on");
-  ps.white = 0; $("psWht").value = 0; $("psWhtVal").textContent = "0%";
+  ps.enhance = false;
+  ps.white = 0;
   $("psBefore").src = dataURL;
   $("photoStudio").classList.add("open"); ps.open = true;
-  syncSuitUI();
-  setPsTool("pan");
+  setPsTool("erase");
   layoutStudio();
   $("psStatus").textContent = k < 1 ? "تم تقليل دقة العمل إلى 4000px لحماية ذاكرة الجهاز" : "";
   updatePsInfo();
@@ -3057,18 +2873,48 @@ function layoutStudio(){
   if(fh > availH){ fh = availH; fw = fh * r; }
   var frame = $("psFrame");
   frame.style.width = fw + "px"; frame.style.height = fh + "px";
-  var sc = $("psSuitCv"); sc.width = Math.round(fw); sc.height = Math.round(fh);
   updatePsView();
 }
 window.addEventListener("resize", function(){ if(ps.open) layoutStudio(); });
+/* نافذة المصدر المعروضة/المصدَّرة: الصورة كاملة كما هي دائماً — التكبير مقفل على 100%
+   فلا توجد أي طريقة لقصّ أي جهة من الصورة، لا دائرياً ولا غيره */
+function psWindow(){
+  var imgW = ps.work.width, imgH = ps.work.height;
+  var z = Math.max(1, ps.view.zoom || 1);
+  var ww = imgW / z, wh = imgH / z;
+  var cx = (ps.view.cx || 0.5) * imgW, cy = (ps.view.cy || 0.5) * imgH;
+  return {
+    x: Math.max(0, Math.min(imgW - ww, cx - ww / 2)),
+    y: Math.max(0, Math.min(imgH - wh, cy - wh / 2)),
+    w: ww, h: wh
+  };
+}
+/* حجم إخراج القياس — احتواء حقيقي (Contain): لوحة الناتج هي مقاس القياس بالضبط عند
+   600dpi، والصورة كاملة تُرسَم داخلها بمقياس min(العرض, الارتفاع) فلا تُقصّ أي جهة
+   أبداً، والفراغ الباقي أبيض نقي. وإن كان المصدر أصغر من 600dpi لهذا المقاس تُصغَّر
+   اللوحة بنفس النسبة بدل أي تكبير مصطنع */
+function psOutSize(spec){
+  var targetW = Math.round(spec.w / 25.4 * 600);
+  var targetH = Math.round(spec.h / 25.4 * 600);
+  var win = psWindow();
+  var sc = Math.min(targetW / win.w, targetH / win.h);
+  var outW = targetW, outH = targetH, srcLimited = false;
+  if(sc > 1){
+    outW = Math.max(50, Math.round(targetW / sc));
+    outH = Math.round(outW * spec.h / spec.w);
+    srcLimited = true;
+  }
+  return { outW: outW, outH: outH,
+           effDpi: Math.round(outW / spec.w * 25.4), srcLimited: srcLimited, win: win };
+}
 function updatePsView(){
   if(!ps.work) return;
   var frame = $("psFrame"), fw = frame.clientWidth, fh = frame.clientHeight;
   var imgW = ps.work.width, imgH = ps.work.height;
-  var visH = ps.view.hFrac * imgH;
-  var dispScale = fh / visH;
-  var ox = fw/2 - ps.view.cx * imgW * dispScale;
-  var oy = fh/2 - ps.view.cy * imgH * dispScale;
+  var win = psWindow();
+  var dispScale = Math.min(fw / win.w, fh / win.h);
+  var ox = (fw - win.w * dispScale) / 2 - win.x * dispScale;
+  var oy = (fh - win.h * dispScale) / 2 - win.y * dispScale;
   ps.view.ox = ox; ps.view.oy = oy; ps.view.dispScale = dispScale;
   var cv = $("psCanvas"), ctx = cv.getContext("2d");
   if(cv.width !== imgW){ cv.width = imgW; cv.height = imgH; }
@@ -3082,31 +2928,20 @@ function updatePsView(){
   var bf = $("psBefore");
   bf.style.width = cv.style.width; bf.style.height = cv.style.height;
   bf.style.left = ox + "px"; bf.style.top = oy + "px";
-  drawSuitPreview();
   updatePsInfo();
-}
-function drawSuitPreview(){
-  var sc = $("psSuitCv"); if(!sc.width) return;
-  var ctx = sc.getContext("2d");
-  ctx.clearRect(0, 0, sc.width, sc.height);
-  if(!ps.suitOn) return;
-  drawSuit(ctx, sc.width, sc.height, { top: ps.suitTop * sc.height, scale: ps.suitScale, suit: ps.suit, shirt: ps.shirt, tie: ps.tieOn ? ps.tie : null, type: ps.clothTab });
 }
 function updatePsInfo(){
   if(!ps.work) return;
   var s6 = PHOTO_SPECS["6"], s8 = PHOTO_SPECS["8"], s9 = PHOTO_SPECS["9"];
   function px(s){ return Math.round(s.w/25.4*600) + "×" + Math.round(s.h/25.4*600); }
-  $("psInfo").textContent = "المصدر: " + ps.srcW + "×" + ps.srcH + " بكسل • نسخة العمل: " + ps.work.width + "×" + ps.work.height;
-  var c6 = composeInfo(s6), c8 = composeInfo(s8), c9 = composeInfo(s9);
-  $("psOutInfo").textContent = "الناتج PNG بدقة 600dpi — «6 صور»: " + px(s6) + " بكسل" + c6 + " • «8 صور»: " + px(s8) + " بكسل" + c8 + " • «9 صور 3×3»: ورقة " + px(s9) + " لكل صورة" + c9;
+  $("psInfo").textContent = ps.srcW + "×" + ps.srcH + " بكسل";
+  var cs = composeInfo(PHOTO_SPECS[ps.size]);
+  $("psOutInfo").textContent = "الناتج: " + px(PHOTO_SPECS[ps.size]) + " بكسل" + cs;
 }
 function composeInfo(s){
-  var visH = ps.view.hFrac * ps.work.height;
-  var visW = visH * (s.w / s.h);
-  var outW = Math.round(s.w/25.4*600);
-  if(visW >= outW) return " (دقة كاملة من المصدر)";
-  var eff = Math.round(visW / s.w * 25.4);
-  return " (الدقة الفعلية من المصدر ≈ " + eff + "dpi — المصدر أصغر من 600dpi لهذا المقاس)";
+  var o = psOutSize(s);
+  if(!o.srcLimited) return " (دقة كاملة من المصدر)";
+  return " (الدقة الفعلية من المصدر ≈ " + o.effDpi + "dpi — المصدر أصغر من 600dpi لهذا المقاس)";
 }
 
 /* ---------- إزالة الخلفية ---------- */
@@ -3152,10 +2987,7 @@ function removeBgNow(auto){
     }
     ctx.putImageData(att.imgData, 0, 0);
     /* الصورة تبقى بإطارها الكامل دائماً: لا تأطير تلقائي ولا قصّ — المستخدم يختار القياس فقط */
-    ps.view = { cx:0.5, cy:0.5, hFrac:1.0, ox:0, oy:0, dispScale:1 };
-    ps.suitOn = false;
-    syncSuitUI();
-    $("psZoom").value = 100; $("psZoomVal").textContent = "100%";
+    ps.view = { cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 };
     $("psStatus").textContent = "✓ الخلفية الآن أبيض نقي #FFFFFF";
     if(!auto) toast("تمت إزالة الخلفية — أبيض نقي #FFFFFF");
     updatePsView();
@@ -3163,31 +2995,16 @@ function removeBgNow(auto){
 }
 $("psRemoveBg").addEventListener("click", function(){ removeBgNow(false); });
 $("psTol").addEventListener("input", function(){ $("psTolVal").textContent = this.value; });
-$("psWht").addEventListener("input", function(){
-  ps.white = parseInt(this.value, 10) || 0;
-  $("psWhtVal").textContent = this.value + "%";
-  updatePsView();
-});
 
-/* ---------- الأدوات: تحريك / فرش ---------- */
+/* ---------- فرش المسح والاسترجاع ---------- */
 function setPsTool(t){
   ps.tool = t;
-  $("psToolPan").classList.toggle("on", t === "pan");
   $("psToolErase").classList.toggle("on", t === "erase");
   $("psToolRestore").classList.toggle("on", t === "restore");
 }
-$("psToolPan").addEventListener("click", function(){ setPsTool("pan"); });
 $("psToolErase").addEventListener("click", function(){ setPsTool("erase"); });
 $("psToolRestore").addEventListener("click", function(){ setPsTool("restore"); });
 $("psBrush").addEventListener("input", function(){ $("psBrushVal").textContent = this.value; });
-$("psZoom").addEventListener("input", function(){
-  var zv2 = Math.max(55, Math.min(140, parseInt(this.value, 10) || 100));
-  $("psZoomVal").textContent = zv2 + "%";
-  ps.view.hFrac = 0.92 * 100 / zv2;
-  /* أرضية أمان: لا يقل ارتفاع الإطار المرئي عن 66% من الصورة مهما حرّك المستخدم المنزلق */
-  ps.view.hFrac = Math.max(0.66, Math.min(1.6, ps.view.hFrac));
-  updatePsView();
-});
 var psDrag = null;
 function framePos(e){
   var r = $("psFrame").getBoundingClientRect();
@@ -3212,23 +3029,13 @@ $("psFrame").addEventListener("pointerdown", function(e){
   if(!ps.work) return;
   e.preventDefault();
   $("psFrame").setPointerCapture(e.pointerId);
-  if(ps.tool === "pan"){
-    var p = framePos(e);
-    psDrag = { sx: p.x, sy: p.y, cx: ps.view.cx, cy: ps.view.cy };
-  } else {
-    pushUndo();
-    psDrag = { brush: true };
-    paintAt(e);
-  }
+  pushUndo();
+  psDrag = { brush: true };
+  paintAt(e);
 });
 $("psFrame").addEventListener("pointermove", function(e){
   if(!psDrag) return;
-  if(psDrag.brush){ paintAt(e); return; }
-  var p = framePos(e);
-  var visH = ps.view.hFrac * ps.work.height, visW = visH * specRatio();
-  ps.view.cx = psDrag.cx - (p.x - psDrag.sx) / p.fw * (visW / ps.work.width);
-  ps.view.cy = psDrag.cy - (p.y - psDrag.sy) / p.fh * (visH / ps.work.height);
-  updatePsView();
+  paintAt(e);
 });
 $("psFrame").addEventListener("pointerup", function(){ psDrag = null; });
 $("psFrame").addEventListener("pointercancel", function(){ psDrag = null; });
@@ -3238,12 +3045,6 @@ $("psBeforeBtn").addEventListener("click", function(){
   bf.style.display = show ? "block" : "none";
   this.classList.toggle("on", show);
   this.textContent = show ? "👁 ترى: قبل" : "👁 قبل / بعد";
-});
-$("psEnhance").addEventListener("click", function(){
-  ps.enhance = !ps.enhance;
-  this.classList.toggle("on", ps.enhance);
-  updatePsView();
-  toast(ps.enhance ? "تم تشغيل التحسين التلقائي (إضاءة وتباين وتشبع معتدل)" : "تم إيقاف التحسين التلقائي");
 });
 $("psUndo").addEventListener("click", function(){
   if(!ps.undoStack.length){ toast("لا يوجد إجراء للتراجع عنه"); return; }
@@ -3260,62 +3061,6 @@ $("psRedo").addEventListener("click", function(){
   updatePsView();
 });
 
-/* ---------- القاط: الواجهة ---------- */
-function syncSuitUI(){
-  $("psColSuit").value = ps.suit; $("psColShirt").value = ps.shirt; $("psColTie").value = ps.tie;
-  $("psSuitPos").value = Math.round(ps.suitTop * 100); $("psSuitPosVal").textContent = Math.round(ps.suitTop * 100) + "%";
-  $("psSuitScale").value = Math.round(ps.suitScale * 100); $("psSuitScaleVal").textContent = Math.round(ps.suitScale * 100) + "%";
-  $("psSuitOn").classList.toggle("on", ps.suitOn);
-  $("psSuitOn").textContent = ps.suitOn ? "🤵 القاط: يعمل" : "🤵 القاط: متوقف (اختياري)";
-}
-$("psSuitOn").addEventListener("click", function(){
-  ps.suitOn = !ps.suitOn; syncSuitUI(); drawSuitPreview();
-});
-$("psPreset").addEventListener("change", function(){
-  var p = clothPresets(ps.clothTab)[this.value];
-  if(p){
-    ps.suit = p.suit; ps.shirt = p.shirt;
-    if(p.tie){ ps.tie = p.tie; ps.tieOn = true; } else { ps.tieOn = false; }
-    syncSuitUI();
-  }
-  saveSuitPrefs(); drawSuitPreview();
-});
-/* تبويبات الملابس: رجال / نساء / أطفال — كل تبويب بقوالبه الخاصة */
-document.querySelectorAll("#psClothTabs [data-cloth]").forEach(function(b){
-  b.addEventListener("click", function(){
-    ps.clothTab = b.dataset.cloth;
-    document.querySelectorAll("#psClothTabs [data-cloth]").forEach(function(x){ x.classList.toggle("on", x === b); });
-    populateClothPresets(ps.clothTab);
-    var firstKey = Object.keys(clothPresets(ps.clothTab)).filter(function(k){ return k !== "custom"; })[0];
-    var p = clothPresets(ps.clothTab)[firstKey];
-    if(p){
-      ps.suit = p.suit; ps.shirt = p.shirt;
-      if(p.tie){ ps.tie = p.tie; ps.tieOn = true; } else { ps.tieOn = false; }
-      $("psPreset").value = firstKey;
-    }
-    syncSuitUI(); saveSuitPrefs(); drawSuitPreview();
-    toast(ps.clothTab === "women" ? "ملابس نسائية: بدلة وبلوزة بدون رباط" : (ps.clothTab === "kids" ? "ملابس أطفال: مقاسات أضيق للرقبة والرباط" : "ملابس رجالية: قاط وقميص ورباط"));
-  });
-});
-populateClothPresets("men", "black-red");
-[["psColSuit","suit"],["psColShirt","shirt"],["psColTie","tie"]].forEach(function(cfg){
-  $(cfg[0]).addEventListener("input", function(){
-    ps[cfg[1]] = this.value;
-    if(cfg[1] === "tie") ps.tieOn = true;
-    $("psPreset").value = "custom";
-    saveSuitPrefs(); drawSuitPreview();
-  });
-});
-$("psSuitPos").addEventListener("input", function(){
-  ps.suitTop = parseInt(this.value, 10) / 100;
-  $("psSuitPosVal").textContent = this.value + "%";
-  saveSuitPrefs(); drawSuitPreview();
-});
-$("psSuitScale").addEventListener("input", function(){
-  ps.suitScale = parseInt(this.value, 10) / 100;
-  $("psSuitScaleVal").textContent = this.value + "%";
-  saveSuitPrefs(); drawSuitPreview();
-});
 function setPsSize(k){
   ps.size = k;
   $("psSize6").classList.toggle("on", k === "6");
@@ -3326,35 +3071,23 @@ function setPsSize(k){
 $("psSize6").addEventListener("click", function(){ setPsSize("6"); });
 $("psSize8").addEventListener("click", function(){ setPsSize("8"); });
 $("psSize9").addEventListener("click", function(){ setPsSize("9"); });
-$("psCut").addEventListener("click", function(){
-  ps.cut = !ps.cut; this.classList.toggle("on", ps.cut);
-  this.textContent = ps.cut ? "✂ خطوط قص: تعمل" : "✂ خطوط قص: متوقفة";
-});
-
 /* ---------- التصدير بأعلى دقة ---------- */
 function composePhoto(spec){
-  var targetW = Math.round(spec.w / 25.4 * 600);
-  var imgW = ps.work.width, imgH = ps.work.height;
-  var visH = ps.view.hFrac * imgH, visW = visH * (spec.w / spec.h);
-  // لا تكبير مصطنع: إذا كانت منطقة القص من المصدر أصغر من هدف 600dpi، نصدّر بحجم المصدر الفعلي ونعلن دقته الحقيقية
-  var outW = Math.min(targetW, Math.max(50, Math.round(visW)));
-  var outH = Math.round(outW * spec.h / spec.w);
+  /* التركيب النهائي — احتواء حقيقي (Contain): تُرسَم نافذة المصدر كاملة كما هي داخل
+     لوحة القياس الذي اختاره المستخدم، بمقياس min(العرض, الارتفاع) وفي الوسط تماماً،
+     على أبيض نقي #FFFFFF يملأ ما تبقّى. لا يُقصّ أي بكسل من الصورة من أي جهة،
+     ولا يوجد أي قناع دائري/بيضاوي ولا أي تلبيس — الصورة على حطّتها الأصلية */
+  var o = psOutSize(spec), win = o.win;
+  var outW = o.outW, outH = o.outH;
   var cv = document.createElement("canvas"); cv.width = outW; cv.height = outH;
-  cv.__effDpi = Math.round(outW / spec.w * 25.4);
-  cv.__srcLimited = outW < targetW;
+  cv.__effDpi = o.effDpi;
+  cv.__srcLimited = o.srcLimited;
   var ctx = cv.getContext("2d");
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, outW, outH);
-  ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  if(ps.enhance || ps.white){ try{ ctx.filter = "brightness(" + ((ps.enhance ? 1.06 : 1) * (1 + (ps.white || 0) * 0.0035)) + ") contrast(" + (ps.enhance ? 1.07 : 1) + ") saturate(" + (ps.enhance ? 1.05 : 1) + ")"; }catch(e){} }
-  ctx.translate(outW/2, outH/2);
-  ctx.scale(outW / visW, outH / visH);
-  ctx.translate(-ps.view.cx * imgW, -ps.view.cy * imgH);
-  ctx.drawImage(ps.work, 0, 0);
-  ctx.restore();
-  if(ps.suitOn){
-    drawSuit(ctx, outW, outH, { top: ps.suitTop * outH, scale: ps.suitScale, suit: ps.suit, shirt: ps.shirt, tie: ps.tieOn ? ps.tie : null, type: ps.clothTab });
-  }
+  var sc = Math.min(outW / win.w, outH / win.h);
+  var dw = Math.round(win.w * sc), dh = Math.round(win.h * sc);
+  ctx.drawImage(ps.work, win.x, win.y, win.w, win.h, Math.round((outW - dw) / 2), Math.round((outH - dh) / 2), dw, dh);
   return cv;
 }
 function composeSheet9(spec){
@@ -3383,9 +3116,7 @@ function downloadPhoto(kind){
     }
   }, "image/png");
 }
-$("psDl6").addEventListener("click", function(){ downloadPhoto("6"); });
-$("psDl8").addEventListener("click", function(){ downloadPhoto("8"); });
-$("psDl9").addEventListener("click", function(){ downloadPhoto("9"); });
+$("psDl").addEventListener("click", function(){ downloadPhoto(ps.size); });
 /* موضع خالٍ تماماً على الوجه الحالي: لا تداخل مع أي عنصر موجود على نفس الوجه (بهامش ٢مم) */
 function blockFreeAt(x, y, w, h){
   return !items.some(function(o){
@@ -3406,8 +3137,7 @@ function placeCopies(kind){
   var spec = PHOTO_SPECS[kind];
   var cv = composePhoto(spec);
   var url = cv.toDataURL("image/png");
-  var sel = $("psCopies").value;
-  var n = sel === "auto" ? spec.copies : parseInt(sel, 10);
+  var n = spec.copies;
   if(kind === "9"){
     // شبكة 3×3 ككتلة واحدة: تُوضَع فقط حيث تتسع كاملةً دون أي تداخل مع عناصر موجودة
     var gap9 = 5, cols = 3;
@@ -3421,7 +3151,7 @@ function placeCopies(kind){
     var placed9 = 0;
     for(var r9 = 0; r9 < rowsUsed; r9++) for(var c9 = 0; c9 < cols; c9++){
       if(placed9 >= n) break;
-      var it9 = addItem({ type:"image", name: spec.name, w: spec.w, h: spec.h, x: spot9.x + c9 * (spec.w + gap9), y: spot9.y + r9 * (spec.h + gap9), img: url, orig: null, corners: null, cut: ps.cut });
+      var it9 = addItem({ type:"image", name: spec.name, w: spec.w, h: spec.h, x: spot9.x + c9 * (spec.w + gap9), y: spot9.y + r9 * (spec.h + gap9), img: url, orig: null, corners: null, cut: ps.cut, personal: true, pf: (typeof SAVE_SCHEMA !== "undefined" ? SAVE_SCHEMA : 3) });
       it9.z = zCounter++; placed9++;
     }
     renderItems();
@@ -3434,7 +3164,7 @@ function placeCopies(kind){
   for(var i = 0; i < n; i++){
     var spot = findBlockSpot(spec.w, spec.h);
     if(!spot) break;
-    var it = addItem({ type:"image", name: spec.name, w: spec.w, h: spec.h, x: spot.x, y: spot.y, img: url, orig: null, corners: null, cut: ps.cut });
+    var it = addItem({ type:"image", name: spec.name, w: spec.w, h: spec.h, x: spot.x, y: spot.y, img: url, orig: null, corners: null, cut: ps.cut, personal: true, pf: (typeof SAVE_SCHEMA !== "undefined" ? SAVE_SCHEMA : 3) });
     it.z = zCounter++;
     placed++;
   }
@@ -3446,9 +3176,7 @@ function placeCopies(kind){
   closePhotoStudio();
   toast("وُضعت " + placed + " نسخة بالمقاس الحقيقي" + (placed < n ? " (امتلأت المساحة)" : ""));
 }
-$("psPlace6").addEventListener("click", function(){ placeCopies("6"); });
-$("psPlace8").addEventListener("click", function(){ placeCopies("8"); });
-$("psPlace9").addEventListener("click", function(){ placeCopies("9"); });
+$("psPlace").addEventListener("click", function(){ placeCopies(ps.size); });
 
 /* ---------- شبكة ورق صور R: عدّادات حيّة (أعمدة × صفوف = العدد) تتحدث مع كل تغيير ---------- */
 var R_PAPERS = { R4:{w:102,h:152,label:"4R"}, R5:{w:127,h:178,label:"5R"}, R6:{w:152,h:203,label:"6R"}, R8:{w:203,h:254,label:"8R"}, A4:{w:210,h:297,label:"A4"}, A5:{w:148,h:210,label:"A5"} };
@@ -3502,7 +3230,7 @@ $("psGridPlace").addEventListener("click", function(){
   var prevSide = currentSide;
   var placed = 0;
   for(var r=0;r<c.rows;r++) for(var col=0;col<c.cols;col++){
-    var it = addItem({ type:"image", name:spec2.name, w:c.pw, h:c.ph, x:sx + col*(c.pw + c.gap), y:sy + r*(c.ph + c.gap), img:url, orig:null, corners:null, cut:ps.cut, side:prevSide });
+    var it = addItem({ type:"image", name:spec2.name, w:c.pw, h:c.ph, x:sx + col*(c.pw + c.gap), y:sy + r*(c.ph + c.gap), img:url, orig:null, corners:null, cut:ps.cut, side:prevSide, personal: true, pf: (typeof SAVE_SCHEMA !== "undefined" ? SAVE_SCHEMA : 3) });
     it.z = zCounter++; placed++;
   }
   layoutPage(); renderItems();
