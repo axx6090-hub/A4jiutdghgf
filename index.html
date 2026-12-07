@@ -281,6 +281,7 @@
   .ed-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
   .scan-mode.on{background:var(--red); border-color:var(--red); color:#fff;}
   .scan-mode-label{font-size:13px; font-weight:800; color:#cfc9cf;}
+  .scan-preview-tag{font-size:12.5px; font-weight:800; color:#9fd69f; background:#232b23; border:1px solid #3c523c; border-radius:99px; padding:4px 12px; line-height:1.7;}
   .ed-sliders{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:6px 16px;}
   .ed-sliders label{font-size:13px; font-weight:700; color:#cfc9cf; display:flex; flex-direction:column; gap:2px;}
   .ed-sliders input[type="range"]{accent-color:var(--red); width:100%;}
@@ -687,6 +688,7 @@
       <button class="ed-btn scan-mode" type="button" data-scan="bw">أبيض وأسود</button>
       <button class="ed-btn scan-mode" type="button" data-scan="sharpen">توضيح حاد</button>
     </div>
+    <div class="ed-row"><span class="scan-preview-tag" id="edPreviewTag">👁 معاينة حية — جرّب الأوضاع وشاهد النتيجة على الصورة نفسها قبل «تطبيق القص»</span></div>
     <div class="ed-row">
       <button class="ed-btn" id="edFlipH">⇋ قلب أفقي</button>
       <button class="ed-btn" id="edFlipV">⇵ قلب عمودي</button>
@@ -1870,7 +1872,9 @@ function runAutoDetect(img){
 
 /* ---------- أوضاع تحسين المسح — معالجة محلية بالكامل داخل المتصفح، بلا رفع ولا حساب ولا أي خدمة خارجية ---------- */
 function scanIlluminationCorrect(sctx, cv, strength){
-  // تقدير إضاءة الخلفية بنسخة مصغّرة مموّهة، ثم قسمة كل بكسل عليها: تزول الظلال وتفاوت الإضاءة وتبقى الحروف
+  // تقدير إضاءة الخلفية بنسخة مصغّرة مموّهة، ثم تفتيح كل بكسل نحوها بلطف:
+  // البكسلات الداكنة (حروف وخطوط) والمشبّعة لونياً (طوابع وألوان) محميّة ولا تُغسل،
+  // وسقف التفتيح يمنع حرق الدرجات الفاتحة — فتزول الظلال وتبقى الخطوط والألوان
   var w = cv.width, h = cv.height;
   var sw = Math.max(8, Math.round(w/24)), sh = Math.max(8, Math.round(h/24));
   var small = document.createElement("canvas"); small.width = sw; small.height = sh;
@@ -1885,10 +1889,20 @@ function scanIlluminationCorrect(sctx, cv, strength){
   try{ bgData = bgCtx.getImageData(0, 0, w, h).data; srcImg = sctx.getImageData(0, 0, w, h); }catch(e){ return; }
   var d = srcImg.data;
   for(var i=0;i<d.length;i+=4){
+    var r = d[i], g = d[i+1], b = d[i+2];
+    var lum = 0.299*r + 0.587*g + 0.114*b;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    var sat = mx > 0 ? (mx - mn)/mx : 0;
+    var protect = 1;
+    if(lum < 150) protect *= 0.28 + 0.72 * (lum/150);
+    if(sat > 0.18) protect *= Math.max(0.35, 1 - (sat - 0.18) * 1.6);
+    var eff = strength * protect;
+    if(eff <= 0.01) continue;
     for(var ch=0; ch<3; ch++){
-      var bg = bgData[i+ch]; if(bg < 28) bg = 28;
+      var bg = bgData[i+ch]; if(bg < 48) bg = 48;
       var corr = d[i+ch] * 255 / bg; if(corr > 255) corr = 255;
-      d[i+ch] = d[i+ch] + (corr - d[i+ch]) * strength;
+      var up = d[i+ch] + 110; if(corr > up) corr = up;
+      d[i+ch] = d[i+ch] + (corr - d[i+ch]) * eff;
     }
   }
   sctx.putImageData(srcImg, 0, 0);
@@ -1896,26 +1910,79 @@ function scanIlluminationCorrect(sctx, cv, strength){
 function scanContrastStretch(sctx, cv){
   var img; try{ img = sctx.getImageData(0, 0, cv.width, cv.height); }catch(e){ return; }
   var d = img.data, lut = new Uint8ClampedArray(256), v;
-  for(v=0; v<256; v++) lut[v] = Math.max(0, Math.min(255, Math.round((v - 16) * 255 / 223)));
+  for(v=0; v<256; v++){ var st = Math.max(0, Math.min(255, Math.round((v - 8) * 255 / 239))); lut[v] = Math.round(v + (st - v) * 0.6); }
   for(var i=0;i<d.length;i+=4){ d[i] = lut[d[i]]; d[i+1] = lut[d[i+1]]; d[i+2] = lut[d[i+2]]; }
   sctx.putImageData(img, 0, 0);
 }
 function scanBlackWhite(sctx, cv){
-  scanIlluminationCorrect(sctx, cv, 0.9);
+  // تصحيح إضاءة خفيف أولاً، ثم عتبة محلية متكيّفة: كل منطقة تُقاس على خلفيتها هي،
+  // فلا تمسح العتبةُ العامة خطوطَ الهيدر الفاتحة أعلى الصفحة، والحافة الناعمة تحفظ الخطوط الرمادية الخفيفة
+  scanIlluminationCorrect(sctx, cv, 0.5);
   var img; try{ img = sctx.getImageData(0, 0, cv.width, cv.height); }catch(e){ return; }
-  var d = img.data, n = cv.width * cv.height, gray = new Float32Array(n), j = 0, i;
+  var w = cv.width, h = cv.height, d = img.data, n = w * h, gray = new Float32Array(n), j = 0, i;
   for(i=0;i<d.length;i+=4, j++) gray[j] = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
-  var thr = otsuThreshold(gray, n);
+  // خريطة خلفية محلية: نسخة مصغّرة مموّهة من الرمادي تُكبَّر من جديد لتقدير إضاءة كل منطقة
+  var gCv = document.createElement("canvas"); gCv.width = w; gCv.height = h;
+  var gCtx = gCv.getContext("2d", {willReadFrequently:true});
+  var gImg = gCtx.createImageData(w, h), gd = gImg.data;
+  for(i=0, j=0; i<d.length; i+=4, j++){ var gv0 = Math.max(0, Math.min(255, Math.round(gray[j]))); gd[i] = gv0; gd[i+1] = gv0; gd[i+2] = gv0; gd[i+3] = 255; }
+  gCtx.putImageData(gImg, 0, 0);
+  var bw2 = Math.max(8, Math.round(w/20)), bh2 = Math.max(8, Math.round(h/20));
+  var sm = document.createElement("canvas"); sm.width = bw2; sm.height = bh2;
+  var smCtx = sm.getContext("2d", {willReadFrequently:true});
+  smCtx.drawImage(gCv, 0, 0, bw2, bh2);
+  try{ smCtx.filter = "blur(4px)"; smCtx.drawImage(sm, 0, 0); smCtx.filter = "none"; }catch(e){}
+  var bgCv = document.createElement("canvas"); bgCv.width = w; bgCv.height = h;
+  var bgCtx = bgCv.getContext("2d", {willReadFrequently:true});
+  bgCtx.imageSmoothingEnabled = true; bgCtx.imageSmoothingQuality = "high";
+  bgCtx.drawImage(sm, 0, 0, w, h);
+  var bgD = null;
+  try{ bgD = bgCtx.getImageData(0, 0, w, h).data; }catch(e){ bgD = null; }
   j = 0;
-  for(i=0;i<d.length;i+=4, j++){ var bwv = gray[j] > thr ? 255 : 0; d[i] = bwv; d[i+1] = bwv; d[i+2] = bwv; }
+  for(i=0;i<d.length;i+=4, j++){
+    var gv = gray[j];
+    var local = bgD ? bgD[i] : 255;
+    var thr = local * 0.87 - 6;
+    if(thr < 45) thr = 45; if(thr > 235) thr = 235;
+    var bwv;
+    if(gv < thr - 12) bwv = 0;
+    else if(gv > thr + 12) bwv = 255;
+    else bwv = Math.round((gv - (thr - 12)) / 24 * 255);
+    d[i] = bwv; d[i+1] = bwv; d[i+2] = bwv;
+  }
   sctx.putImageData(img, 0, 0);
 }
 function applyScanMode(sctx, cv, adj){
   var mode = adj.mode || "original";
-  if(mode === "shadow"){ scanIlluminationCorrect(sctx, cv, 0.92); }
-  else if(mode === "enhance"){ scanIlluminationCorrect(sctx, cv, 0.45); scanContrastStretch(sctx, cv); }
+  if(mode === "shadow"){ scanIlluminationCorrect(sctx, cv, 0.55); }
+  else if(mode === "enhance"){ scanIlluminationCorrect(sctx, cv, 0.3); scanContrastStretch(sctx, cv); }
   else if(mode === "bw"){ scanBlackWhite(sctx, cv); }
-  // "sharpen" يُطبَّق في خطوة الحدّة داخل warpImage بقوة كاملة، و"original" لا يغيّر شيئاً
+  // "sharpen" يُطبَّق في خطوة الحدّة (scanUnsharp) بقوة كاملة، و"original" لا يغيّر شيئاً
+}
+/* التبييض: رفع غاما يفتّح الدرجات الوسطى والفاتحة نحو الأبيض دون حرق الداكنة — مشترك بين المعاينة الحية والتطبيق النهائي */
+function scanWhiten(sctx, cv, wVal){
+  var img; try{ img = sctx.getImageData(0, 0, cv.width, cv.height); }catch(e){ return; }
+  var dat = img.data, gm = 1 - 0.38 * (wVal/100), lut = new Uint8ClampedArray(256), li, wi;
+  for(li=0; li<256; li++) lut[li] = Math.round(255 * Math.pow(li/255, gm));
+  for(wi=0; wi<dat.length; wi+=4){ dat[wi] = lut[dat[wi]]; dat[wi+1] = lut[dat[wi+1]]; dat[wi+2] = lut[dat[wi+2]]; }
+  sctx.putImageData(img, 0, 0);
+}
+/* الحدّة: قناع إبراز (Unsharp) — مشترك بين المعاينة الحية والتطبيق النهائي */
+function scanUnsharp(sctx, cv, amt){
+  var base; try{ base = sctx.getImageData(0, 0, cv.width, cv.height); }catch(e){ return; }
+  var bd = base.data, w0 = cv.width, h0 = cv.height;
+  var copy = new Uint8ClampedArray(bd);
+  for(var yy=1; yy<h0-1; yy++) for(var xx=1; xx<w0-1; xx++){
+    var ii = (yy*w0 + xx)*4;
+    for(var ch=0; ch<3; ch++){
+      var sharpV = 5*copy[ii+ch] - copy[ii-4+ch] - copy[ii+4+ch] - copy[ii-w0*4+ch] - copy[ii+w0*4+ch];
+      bd[ii+ch] = copy[ii+ch] + (sharpV - copy[ii+ch]) * amt;
+    }
+  }
+  sctx.putImageData(base, 0, 0);
+}
+function effSharpFor(adj){
+  return (adj.mode === "bw") ? 0 : (adj.mode === "sharpen" ? Math.max(adj.sharp || 0, 100) : (adj.sharp || 0));
 }
 
 /* ---------- تشويه المنظور (Warp) ---------- */
@@ -1931,31 +1998,13 @@ function warpImage(img, cornersNorm, adj, outWmm, outHmm){
   var sctx = srcCv.getContext("2d", {willReadFrequently:true});
   try{ sctx.filter = "brightness(" + (adj.b/100) + ") contrast(" + (adj.c/100) + ") saturate(" + (adj.s/100) + ")"; }catch(e){}
   sctx.drawImage(img, 0, 0, srcCv.width, srcCv.height);
-  // ١.أ) التبييض: رفع غاما يفتّح الدرجات الوسطى والفاتحة نحو الأبيض دون حرق الداكنة
-  if(adj.w && adj.w > 0){
-    var wImg = sctx.getImageData(0, 0, srcCv.width, srcCv.height);
-    var wDat = wImg.data, gm = 1 - 0.38 * (adj.w/100), lut = new Uint8ClampedArray(256);
-    for(var li=0; li<256; li++) lut[li] = Math.round(255 * Math.pow(li/255, gm));
-    for(var wi=0; wi<wDat.length; wi+=4){ wDat[wi] = lut[wDat[wi]]; wDat[wi+1] = lut[wDat[wi+1]]; wDat[wi+2] = lut[wDat[wi+2]]; }
-    sctx.putImageData(wImg, 0, 0);
-  }
+  // ١.أ) التبييض — نفس دالة المعاينة الحية حتى تطابق النتيجةُ ما رآه المستخدم
+  if(adj.w && adj.w > 0) scanWhiten(sctx, srcCv, adj.w);
   // ١.أ٢) وضع المسح المختار (تحسين / إزالة ظلال / أبيض وأسود) — محلي بالكامل
   applyScanMode(sctx, srcCv, adj);
-  // ١.ب) الحدّة: قناع إبراز (Unsharp) بخلط نتيجة مرشح الحدّة حسب النسبة — وضع «توضيح حاد» يفرض قوة كاملة
-  var effSharp = (adj.mode === "bw") ? 0 : (adj.mode === "sharpen" ? Math.max(adj.sharp || 0, 100) : (adj.sharp || 0));
-  if(effSharp > 0){
-    var base = sctx.getImageData(0, 0, srcCv.width, srcCv.height);
-    var bd = base.data, amt = effSharp/100, w0 = srcCv.width, h0 = srcCv.height;
-    var copy = new Uint8ClampedArray(bd);
-    for(var yy=1; yy<h0-1; yy++) for(var xx=1; xx<w0-1; xx++){
-      var ii = (yy*w0 + xx)*4;
-      for(var ch=0; ch<3; ch++){
-        var sharpV = 5*copy[ii+ch] - copy[ii-4+ch] - copy[ii+4+ch] - copy[ii-w0*4+ch] - copy[ii+w0*4+ch];
-        bd[ii+ch] = copy[ii+ch] + (sharpV - copy[ii+ch]) * amt;
-      }
-    }
-    sctx.putImageData(base, 0, 0);
-  }
+  // ١.ب) الحدّة — وضع «توضيح حاد» يفرض قوة كاملة
+  var effSharp = effSharpFor(adj);
+  if(effSharp > 0) scanUnsharp(sctx, srcCv, effSharp/100);
   var srcData = sctx.getImageData(0, 0, srcCv.width, srcCv.height);
   var sd = srcData.data, sw = srcCv.width, sh = srcCv.height;
   // ٢) هوموغرافي عكسي: من الناتج إلى المصدر
@@ -2095,6 +2144,9 @@ function layoutEditor(){
   imgEl.src = ed.dataURL;
   imgEl.style.width = (iw*k) + "px"; imgEl.style.height = (ih*k) + "px";
   positionHandles();
+  // صورة عمل جديدة أو إعادة تخطيط: تُبنى المعاينة الحية من جديد على الأصل الحالي
+  edPreviewActive = false; edPreviewImg = null; imgEl.style.filter = edFilterStr();
+  scheduleScanPreview();
 }
 window.addEventListener("resize", function(){ if(ed.open) layoutEditor(); });
 function frameRect(){ return $("edImg").getBoundingClientRect(); }
@@ -2133,31 +2185,85 @@ function syncAdjUI(){
   $("shVal").textContent = (ed.adj.sharp || 0) + "%";
   $("whtVal").textContent = (ed.adj.w || 0) + "%";
   syncScanModeUI();
-  $("edImg").style.filter = edFilterStr();
+  refreshEdFilter();
+  scheduleScanPreview();
+}
+/* ---------- معاينة حية حقيقية: تُعالَج نسخة مصغّرة من الصورة بنفس دوال التطبيق النهائي تماماً
+   (إضاءة/تباين/تشبع + تبييض + وضع المسح + حدّة) وتُعرض داخل المحرر قبل «تطبيق القص»،
+   حتى يرى المستخدم النتيجة الفعلية — لا تقريب CSS — ويقرر قبل التطبيق. كلها محلية. ---------- */
+var edPreviewTimer = null, edPreviewSeq = 0, edPreviewImg = null, edPreviewActive = false;
+function scanModeName(m){
+  var names = {original:"الأصلي", enhance:"تحسين", shadow:"إزالة الظلال", bw:"أبيض وأسود", sharpen:"توضيح حاد"};
+  return names[m || "original"] || (m || "");
+}
+function refreshEdFilter(){ $("edImg").style.filter = edPreviewActive ? "none" : edFilterStr(); }
+function buildPreviewCanvas(){
+  if(!ed.img) return null;
+  var iw = ed.img.naturalWidth, ih = ed.img.naturalHeight;
+  var k = Math.min(1, 1150 / Math.max(iw, ih));
+  var cv = document.createElement("canvas");
+  cv.width = Math.max(1, Math.round(iw * k)); cv.height = Math.max(1, Math.round(ih * k));
+  var ctx = cv.getContext("2d", {willReadFrequently:true});
+  try{ ctx.filter = "brightness(" + (ed.adj.b/100) + ") contrast(" + (ed.adj.c/100) + ") saturate(" + (ed.adj.s/100) + ")"; }catch(e){}
+  ctx.drawImage(ed.img, 0, 0, cv.width, cv.height);
+  try{ ctx.filter = "none"; }catch(e){}
+  if(ed.adj.w && ed.adj.w > 0) scanWhiten(ctx, cv, ed.adj.w);
+  applyScanMode(ctx, cv, ed.adj);
+  var es = effSharpFor(ed.adj);
+  if(es > 0) scanUnsharp(ctx, cv, es/100);
+  return cv;
+}
+function renderScanPreview(){
+  edPreviewTimer = null;
+  if(!ed.open || !ed.img) return;
+  var seq = ++edPreviewSeq, cv = null;
+  try{ cv = buildPreviewCanvas(); }catch(e){ cv = null; }
+  if(!cv){ edPreviewActive = false; refreshEdFilter(); return; }
+  var url;
+  try{ url = cv.toDataURL("image/jpeg", 0.88); }catch(e){ edPreviewActive = false; refreshEdFilter(); return; }
+  var im = new Image();
+  im.onload = function(){
+    if(seq !== edPreviewSeq || !ed.open || !ed.img) return;
+    edPreviewImg = im; edPreviewActive = true;
+    var imgEl = $("edImg"); imgEl.src = url; imgEl.style.filter = "none";
+    var tag = $("edPreviewTag");
+    if(tag) tag.textContent = "👁 معاينة حية — وضع «" + scanModeName(ed.adj.mode) + "»: هكذا ستخرج الصورة عند «تطبيق القص»";
+  };
+  im.onerror = function(){ if(seq === edPreviewSeq){ edPreviewActive = false; refreshEdFilter(); } };
+  im.src = url;
+}
+function scheduleScanPreview(){
+  if(!ed.open || !ed.img) return;
+  if(edPreviewTimer) clearTimeout(edPreviewTimer);
+  edPreviewTimer = setTimeout(renderScanPreview, 110);
 }
 document.querySelectorAll(".scan-mode").forEach(function(b){
   b.addEventListener("click", function(){
     ed.adj.mode = b.dataset.scan;
     syncScanModeUI();
-    $("edImg").style.filter = edFilterStr();
-    var names = {original:"الأصلي — بدون أي معالجة إضافية", enhance:"تحسين — إضاءة وتباين أوضح", shadow:"إزالة الظلال — خلفية بيضاء متساوية", bw:"أبيض وأسود — نص نقي للطباعة", sharpen:"توضيح حاد — حواف وحروف أوضح"};
-    toast("وضع المسح: " + (names[ed.adj.mode] || ed.adj.mode) + " — يُطبَّق عند «تطبيق القص»");
+    refreshEdFilter();
+    scheduleScanPreview();
+    var names = {original:"الأصلي — بدون أي معالجة إضافية", enhance:"تحسين — إضاءة وتباين أوضح", shadow:"إزالة ظلال خفيفة — تحفظ الخطوط والألوان", bw:"أبيض وأسود بعتبة محلية — يحفظ خطوط الهيدر أعلى الصفحة", sharpen:"توضيح حاد — حواف وحروف أوضح"};
+    toast("وضع المسح: " + (names[ed.adj.mode] || ed.adj.mode) + " — شاهد المعاينة الحية على الصورة قبل التطبيق");
   });
 });
 $("adjSharp").addEventListener("input", function(){
   ed.adj.sharp = parseInt(this.value, 10);
   $("shVal").textContent = this.value + "%";
+  scheduleScanPreview();
 });
 $("adjWht").addEventListener("input", function(){
   ed.adj.w = parseInt(this.value, 10);
   $("whtVal").textContent = this.value + "%";
-  $("edImg").style.filter = edFilterStr();
+  refreshEdFilter();
+  scheduleScanPreview();
 });
 [["adjB","b","bVal"],["adjC","c","cVal"],["adjS","s","sVal"]].forEach(function(cfg){
   $(cfg[0]).addEventListener("input", function(){
     ed.adj[cfg[1]] = parseInt(this.value, 10);
     $(cfg[2]).textContent = this.value + "%";
-    $("edImg").style.filter = edFilterStr();
+    refreshEdFilter();
+    scheduleScanPreview();
   });
 });
 
@@ -2169,15 +2275,16 @@ function updateLoupe(cx, cy){
   var loupe = $("edLoupe");
   var p = ed.corners[edDrag.idx];
   var dispW = $("edImg").clientWidth || 1;
-  var natW = ed.img.naturalWidth, natH = ed.img.naturalHeight;
+  var srcImg = (edPreviewActive && edPreviewImg) ? edPreviewImg : ed.img;
+  var natW = srcImg.naturalWidth, natH = srcImg.naturalHeight;
   var S = loupeCv.width, ZOOM = 3;
   var srcW = (loupe.clientWidth / ZOOM) * (natW / dispW);
   var scale = S / srcW;
   loupeCtx.save();
   loupeCtx.fillStyle = "#0c0b0c";
   loupeCtx.fillRect(0, 0, S, S);
-  try{ loupeCtx.filter = edFilterStr(); }catch(err){}
-  loupeCtx.drawImage(ed.img, S/2 - p.x * natW * scale, S/2 - p.y * natH * scale, natW * scale, natH * scale);
+  try{ loupeCtx.filter = edPreviewActive ? "none" : edFilterStr(); }catch(err){}
+  loupeCtx.drawImage(srcImg, S/2 - p.x * natW * scale, S/2 - p.y * natH * scale, natW * scale, natH * scale);
   loupeCtx.restore();
   var size = loupe.clientWidth, gap = 56;
   var left = Math.max(8, Math.min(window.innerWidth - size - 8, cx - size / 2));
@@ -2340,6 +2447,8 @@ $("edEnhance").addEventListener("click", function(){
 });
 function closeEditor(){
   $("editor").classList.remove("open"); ed.open = false; ed.img = null;
+  if(edPreviewTimer){ clearTimeout(edPreviewTimer); edPreviewTimer = null; }
+  edPreviewSeq++; edPreviewActive = false; edPreviewImg = null;
 }
 $("edCancel").addEventListener("click", function(){
   closeEditor();
