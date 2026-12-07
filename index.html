@@ -773,6 +773,7 @@
         <button class="ed-btn ps-toggle" data-tool="erase" id="psToolErase">🧽 فرشاة مسح للأبيض</button>
         <button class="ed-btn ps-toggle" data-tool="restore" id="psToolRestore">↺ فرشاة استرجاع</button>
       </div>
+      <div class="ps-note" id="psSegNote">فصل ذكي للشخص بنموذج يعمل على جهازك — صورتك لا تُرفع لأي مكان.</div>
       <div class="ed-sliders">
         <label>حساسية الإزالة <span id="psTolVal">24</span><input type="range" id="psTol" min="6" max="70" value="24"></label>
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
@@ -4095,12 +4096,14 @@ async function openPhotoStudio(dataURL){
   setTimeout(function(){ if(ps.open && ps.session === session) layoutStudio(); }, 320);
   $("psStatus").textContent = k < 1 ? "تم تقليل دقة العمل إلى 4000px لحماية ذاكرة الجهاز" : "";
   updatePsInfo();
-  // إزالة الخلفية تلقائياً عند الفتح — لهذه الجلسة فقط
+  // تجهيز نموذج فصل الشخص في الخلفية منذ الفتح، ثم إزالة الخلفية تلقائياً — لهذه الجلسة فقط
+  warmSegModel();
   setTimeout(function(){ if(ps.open && ps.session === session) removeBgNow(true); }, 120);
 }
 function closePhotoStudio(){
   ps.session++; // إبطال أي مؤقّتات/معالجة معلّقة لهذه الجلسة
   psDrag = null;
+  if(typeof segState !== "undefined" && segState) segState.busy = false;
   $("photoStudio").classList.remove("open"); ps.open = false;
 }
 $("psCancel").addEventListener("click", closePhotoStudio);
@@ -4232,11 +4235,146 @@ function refreshBgStatus(){
   var f = tot ? white/tot : 0;
   $("psStatus").textContent = f >= 0.97 ? "✓ الخلفية أبيض نقي #FFFFFF" : (f >= 0.5 ? "الخلفية بيضاء جزئياً" : "");
 }
+/* ---------- فصل الشخص بنموذج ذكاء اصطناعي يعمل على الجهاز نفسه ----------
+   MediaPipe Selfie Segmentation يُحمَّل من CDN عند أول استخدام فقط، وكل
+   المعالجة تجري داخل المتصفح على جهاز المستخدم: الصورة لا تُرفع لأي خادم
+   أبداً، وبعد أول تحميل يعمل النموذج حتى بدون اتصال. عند تعذّر التحميل أو
+   التشغيل (لا اتصال/حظر/مهلة) يُستخدَم تلقائياً محرّك الإزالة المحلي
+   القديم (bgRemovePure) كما كان تماماً. النتيجة دائماً: الصورة كاملة
+   بإطارها الأصلي على أبيض نقي #FFFFFF — بلا قصّ من أي جهة. */
+var SEG_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747";
+var segState = { inst:null, loadPromise:null, failed:false, busy:false };
+function setSegNote(txt){ var el = $("psSegNote"); if(el) el.textContent = txt; }
+function loadSegScript(){
+  if(window.SelfieSegmentation) return Promise.resolve();
+  if(segState.loadPromise) return segState.loadPromise;
+  segState.loadPromise = new Promise(function(resolve, reject){
+    var done = false;
+    var sc = document.createElement("script");
+    sc.src = SEG_CDN + "/selfie_segmentation.js";
+    sc.async = true;
+    var to = setTimeout(function(){ if(!done){ done = true; reject(new Error("seg-load-timeout")); } }, 25000);
+    sc.onload = function(){ if(done) return; done = true; clearTimeout(to); if(window.SelfieSegmentation) resolve(); else reject(new Error("seg-no-global")); };
+    sc.onerror = function(){ if(done) return; done = true; clearTimeout(to); reject(new Error("seg-load-error")); };
+    document.head.appendChild(sc);
+  });
+  /* عند الفشل تُصفَّر الوعد فيُعاد المحاولة في الاستخدام التالي */
+  segState.loadPromise.then(null, function(){ segState.loadPromise = null; });
+  return segState.loadPromise;
+}
+function getSegmenter(){
+  return loadSegScript().then(function(){
+    if(segState.inst) return segState.inst;
+    var inst = new window.SelfieSegmentation({ locateFile: function(f){ return SEG_CDN + "/" + f; } });
+    inst.setOptions({ modelSelection: 1, selfieMode: false });
+    segState.inst = inst;
+    return inst;
+  });
+}
+function warmSegModel(){
+  if(segState.inst){ setSegNote("فصل ذكي للشخص يعمل على جهازك — النموذج جاهز، وصورتك لا تُرفع لأي مكان."); return; }
+  if(segState.failed) return;
+  setSegNote("فصل ذكي للشخص يعمل على جهازك — جارٍ تجهيز النموذج…");
+  getSegmenter().then(function(){
+    setSegNote("فصل ذكي للشخص يعمل على جهازك — النموذج جاهز، وصورتك لا تُرفع لأي مكان.");
+  }, function(){
+    segState.failed = true;
+    setSegNote("النموذج الذكي غير متاح الآن (لا اتصال) — تعمل الإزالة المحلية بدلاً منه.");
+  });
+}
+/* تركيب نتيجة النموذج: قناع الاحتمالية يُعايَر بعتبة من منزلق الحساسية مع
+   حافة مموّهة، ثم يُقصّ الشخص بـ source-in ويُركَّب على أبيض نقي — بكسلات
+   الحافة شبه الشفافة تمتزج بالأبيض نفسه فلا تبقى هالة ملوّنة (قماش عنّابي
+   أو غيره) ملتصقة بالشعر أو الفكّ أو الكتف، ولا يُقصّ شيء من الصورة */
+function segComposite(srcCanvas, maskImg, tol){
+  var W = srcCanvas.width, H = srcCanvas.height;
+  var mw = maskImg.width || 256, mh = maskImg.height || 256;
+  var mc = document.createElement("canvas"); mc.width = mw; mc.height = mh;
+  var mctx = mc.getContext("2d", { willReadFrequently:true });
+  mctx.drawImage(maskImg, 0, 0, mw, mh);
+  var md = mctx.getImageData(0, 0, mw, mh), px = md.data;
+  var cutoff = 0.5 + (tol - 24) / 220;
+  if(cutoff < 0.3) cutoff = 0.3; if(cutoff > 0.8) cutoff = 0.8;
+  var lo = cutoff - 0.22, hi = cutoff + 0.22, sum = 0;
+  for(var i=0;i<px.length;i+=4){
+    var lum = (px[i] + px[i+1] + px[i+2]) / 765;
+    var score = lum * (px[i+3] / 255);
+    sum += score;
+    var a = (score - lo) / (hi - lo);
+    a = a < 0 ? 0 : (a > 1 ? 1 : a);
+    px[i] = 255; px[i+1] = 255; px[i+2] = 255; px[i+3] = Math.round(a * 255);
+  }
+  var coverage = px.length ? sum / (px.length / 4) : 0;
+  if(coverage < 0.02 || coverage > 0.985) return null;
+  mctx.putImageData(md, 0, 0);
+  var person = document.createElement("canvas"); person.width = W; person.height = H;
+  var pctx = person.getContext("2d");
+  pctx.imageSmoothingEnabled = true; pctx.imageSmoothingQuality = "high";
+  pctx.drawImage(mc, 0, 0, W, H);
+  pctx.globalCompositeOperation = "source-in";
+  pctx.drawImage(srcCanvas, 0, 0);
+  var out = document.createElement("canvas"); out.width = W; out.height = H;
+  var octx = out.getContext("2d");
+  octx.fillStyle = "#ffffff"; octx.fillRect(0, 0, W, H);
+  octx.drawImage(person, 0, 0);
+  return out;
+}
+function segmentWithModel(srcCanvas, tol){
+  return getSegmenter().then(function(inst){
+    return new Promise(function(resolve, reject){
+      var done = false;
+      var to = setTimeout(function(){ if(!done){ done = true; reject(new Error("seg-timeout")); } }, 45000);
+      inst.onResults(function(results){
+        if(done) return; done = true; clearTimeout(to);
+        try{
+          var out = (results && results.segmentationMask) ? segComposite(srcCanvas, results.segmentationMask, tol) : null;
+          if(out) resolve(out); else reject(new Error("seg-bad-mask"));
+        }catch(e){ reject(e); }
+      });
+      var iw = srcCanvas.width, ih = srcCanvas.height;
+      var sc = Math.min(1, 1024 / Math.max(iw, ih));
+      var ic = document.createElement("canvas");
+      ic.width = Math.max(2, Math.round(iw * sc)); ic.height = Math.max(2, Math.round(ih * sc));
+      ic.getContext("2d").drawImage(srcCanvas, 0, 0, ic.width, ic.height);
+      var sent;
+      try{ sent = inst.send({ image: ic }); }
+      catch(e){ if(!done){ done = true; clearTimeout(to); reject(e); } return; }
+      if(sent && sent.catch) sent.catch(function(e){ if(!done){ done = true; clearTimeout(to); reject(e); } });
+    });
+  });
+}
 function removeBgNow(auto){
-  if(!ps.work) return;
+  if(!ps.work || segState.busy) return;
   var session = ps.session;
+  var tol = parseInt($("psTol").value, 10) || 24;
+  segState.busy = true;
   pushUndo();
-  $("psStatus").textContent = "جارٍ إزالة الخلفية…";
+  $("psStatus").textContent = segState.inst ? "جارٍ فصل الشخص بالنموذج الذكي على جهازك…" : "جارٍ تجهيز نموذج فصل الشخص على جهازك…";
+  segmentWithModel(ps.work, tol).then(function(outCanvas){
+    segState.busy = false;
+    if(!ps.open || ps.session !== session || !ps.work) return;
+    var ctx = ps.work.getContext("2d");
+    ctx.clearRect(0, 0, ps.work.width, ps.work.height);
+    ctx.drawImage(outCanvas, 0, 0);
+    /* الصورة تبقى بإطارها الكامل دائماً: لا تأطير تلقائي ولا قصّ — المستخدم يختار القياس فقط */
+    ps.view = { cx:0.5, cy:0.5, zoom:1, ox:0, oy:0, dispScale:1 };
+    setSegNote("فصل ذكي للشخص يعمل على جهازك — النموذج جاهز، وصورتك لا تُرفع لأي مكان.");
+    $("psStatus").textContent = "✓ الخلفية أبيض نقي #FFFFFF";
+    if(!auto) toast("تمت إزالة الخلفية بالنموذج الذكي — أبيض نقي #FFFFFF");
+    updatePsView();
+    requestAnimationFrame(function(){ layoutStudio(); });
+  }, function(){
+    segState.busy = false;
+    if(!ps.open || ps.session !== session || !ps.work) return;
+    /* النموذج غير متاح: المحرّك المحلي القديم يتولّى الإزالة كما كان */
+    segState.failed = true;
+    setSegNote("النموذج الذكي غير متاح الآن (لا اتصال) — تعمل الإزالة المحلية بدلاً منه.");
+    $("psStatus").textContent = "جارٍ الإزالة بالوضع المحلي…";
+    runHeuristicBg(auto, session);
+  });
+}
+/* محرّك الإزالة المحلي (احتياطي عند غياب النموذج) — المنطق كما كان بلا تغيير */
+function runHeuristicBg(auto, session){
   setTimeout(function(){
     /* إن أُغلق الاستوديو أو فُتحت صورة أحدث أثناء الانتظار تُلغى هذه المعالجة —
        كتابتها فوق جلسة أخرى كانت مصدر نتائج شبحية متقطعة */
