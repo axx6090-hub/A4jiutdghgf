@@ -4303,9 +4303,15 @@ function warmSegModel(){
   });
 }
 /* تركيب نتيجة النموذج: قناع الاحتمالية يُعايَر بعتبة من منزلق الحساسية مع
-   حافة مموّهة، ثم يُقصّ الشخص بـ source-in ويُركَّب على أبيض نقي — بكسلات
-   الحافة شبه الشفافة تمتزج بالأبيض نفسه فلا تبقى هالة ملوّنة (قماش عنّابي
-   أو غيره) ملتصقة بالشعر أو الفكّ أو الكتف، ولا يُقصّ شيء من الصورة */
+   حافة ضيّقة، ثم يُنظَّف القناع الصلب قبل أي تركيب: يُبقى أكبر مكوّن متّصل
+   فقط (رقعة بنّية منفصلة فوق الكتف أو أي جزيرة خلفية «رآها» النموذج شخصاً
+   تُحذف وتُجبَر شفافيتها على الصفر)، وتُملأ ثقوب الخلفية الصغيرة المحصورة
+   داخل الشخص (بقع الفكّ والأذن)، ثم إغلاق (توسيع ثم تضييق) يسدّ القنوات
+   الرفيعة، ثم تآكلُ حافةٍ بمقدار بكسل–بكسلين يسقط الشريط الملوّث بلون
+   الخلفية الأصلية (مصدر الهالة الرمادية)، وبكسلات الشريط الباقي تُفكّ
+   ألوانها حسابياً من لون الخلفية المجاور (إزالة تلوّث) قبل المزج بالأبيض.
+   داخل الشخص معتم 100% بألوانه الأصلية، والنتيجة دائماً: الصورة كاملة
+   بإطارها الأصلي على أبيض نقي #FFFFFF — بلا قصّ من أي جهة */
 function segComposite(srcCanvas, maskImg, tol){
   var W = srcCanvas.width, H = srcCanvas.height;
   var mw = maskImg.width || 256, mh = maskImg.height || 256;
@@ -4355,21 +4361,183 @@ function segComposite(srcCanvas, maskImg, tol){
     if(curY > 0) floodSeed(cur - mw);
     if(curY < mh - 1) floodSeed(cur + mw);
   }
-  for(var j=0, q=0;j<px.length;j+=4,q++){
-    var af = bgMask[q] ? alpha0[q] : 1;
-    px[j] = 255; px[j+1] = 255; px[j+2] = 255; px[j+3] = Math.round(af * 255);
+  /* قناع الشخص الصلب: كل ما لم يصله فيض الخلفية */
+  var P = new Uint8Array(npix), q;
+  for(q=0;q<npix;q++) P[q] = bgMask[q] ? 0 : 1;
+
+  /* ---------- تنظيف القناع ---------- */
+  var stack = new Int32Array(npix);
+  function labelComponents(mask){
+    var label = new Int32Array(npix), sizes = [0], nc = 0;
+    for(var s=0;s<npix;s++){
+      if(!mask[s] || label[s]) continue;
+      nc++; var sp=0, cnt=0;
+      stack[sp++]=s; label[s]=nc;
+      while(sp){
+        var c = stack[--sp]; cnt++;
+        var cx = c % mw, cy = (c / mw)|0;
+        if(cx>0 && mask[c-1] && !label[c-1]){ label[c-1]=nc; stack[sp++]=c-1; }
+        if(cx<mw-1 && mask[c+1] && !label[c+1]){ label[c+1]=nc; stack[sp++]=c+1; }
+        if(cy>0 && mask[c-mw] && !label[c-mw]){ label[c-mw]=nc; stack[sp++]=c-mw; }
+        if(cy<mh-1 && mask[c+mw] && !label[c+mw]){ label[c+mw]=nc; stack[sp++]=c+mw; }
+      }
+      sizes.push(cnt);
+    }
+    return { label:label, sizes:sizes, count:nc };
   }
-  mctx.putImageData(md, 0, 0);
-  var person = document.createElement("canvas"); person.width = W; person.height = H;
-  var pctx = person.getContext("2d");
-  pctx.imageSmoothingEnabled = true; pctx.imageSmoothingQuality = "high";
-  pctx.drawImage(mc, 0, 0, W, H);
-  pctx.globalCompositeOperation = "source-in";
-  pctx.drawImage(srcCanvas, 0, 0);
+  function keepLargest(mask){
+    var lc = labelComponents(mask);
+    if(lc.count <= 1) return mask;
+    var best=1, l;
+    for(l=2;l<=lc.count;l++) if(lc.sizes[l] > lc.sizes[best]) best=l;
+    var out = new Uint8Array(npix);
+    for(var s=0;s<npix;s++) if(lc.label[s]===best) out[s]=1;
+    return out;
+  }
+  function dilate(mask){
+    var out = new Uint8Array(npix);
+    for(var y=0;y<mh;y++) for(var x=0;x<mw;x++){
+      var idx = y*mw+x;
+      if(mask[idx] || (x>0 && mask[idx-1]) || (x<mw-1 && mask[idx+1]) || (y>0 && mask[idx-mw]) || (y<mh-1 && mask[idx+mw])) out[idx]=1;
+    }
+    return out;
+  }
+  function erode(mask){
+    /* خارج إطار الصورة يُعامَل كشخص: كتفٌ يلامس أسفل الإطار لا يتآكل منه */
+    var out = new Uint8Array(npix);
+    for(var y=0;y<mh;y++) for(var x=0;x<mw;x++){
+      var idx = y*mw+x;
+      if(mask[idx] && (x===0 || mask[idx-1]) && (x===mw-1 || mask[idx+1]) && (y===0 || mask[idx-mw]) && (y===mh-1 || mask[idx+mw])) out[idx]=1;
+    }
+    return out;
+  }
+  /* ١) أكبر مكوّن فقط: أي جزيرة منفصلة (رقعة فوق الكتف، بقعة عائمة) تُحذف */
+  P = keepLargest(P);
+  /* ٢) ملء ثقوب الخلفية الصغيرة المحصورة داخل الشخص (بقع الفكّ والأذن):
+     مكوّنات خلفية لا تلامس إطار الصورة وحجمها دون العتبة تُعاد للشخص */
+  (function fillHoles(){
+    var inv = new Uint8Array(npix);
+    for(var s=0;s<npix;s++) inv[s] = P[s] ? 0 : 1;
+    var lb = labelComponents(inv);
+    if(lb.count <= 1) return;
+    var touches = new Uint8Array(lb.count + 1), t;
+    for(t=0;t<mw;t++){ touches[lb.label[t]]=1; touches[lb.label[(mh-1)*mw+t]]=1; }
+    for(t=0;t<mh;t++){ touches[lb.label[t*mw]]=1; touches[lb.label[t*mw+mw-1]]=1; }
+    var holeMax = Math.max(48, Math.round(npix * 0.004));
+    for(var s2=0;s2<npix;s2++){
+      var l2 = lb.label[s2];
+      if(l2 && !touches[l2] && lb.sizes[l2] <= holeMax) P[s2] = 1;
+    }
+  })();
+  /* ٣) إغلاق: توسيع ثم تضييق — يسدّ القنوات الرفيعة والشقوق في الحافة */
+  P = erode(dilate(P));
+  /* ٤) تآكل الحافة: الشريط الخارجي من الشخص ملوّث حتماً بلون الخلفية
+     الأصلية (هالة رمادية/بنّية) فيُسقَط، وما يبقى بعده هو اللبّ المعتم */
+  var erIters = Math.max(mw, mh) >= 700 ? 2 : 1, e;
+  var core = P;
+  for(e=0;e<erIters;e++) core = erode(core);
+  core = keepLargest(core);
+  var coreCount = 0;
+  for(q=0;q<npix;q++) coreCount += core[q];
+  if(!coreCount){ core = P; }
+  /* الشريط الانتقالي: من الشخص المنظَّف، خارج اللبّ، وقريب منه فقط —
+     أي جزء انفصل بالتآكل (جسر رفيع انقطع) يخرج من الشريط فيصير خلفية */
+  var near = core;
+  for(e=0;e<erIters+2;e++) near = dilate(near);
+  var band = new Uint8Array(npix);
+  for(q=0;q<npix;q++) band[q] = (P[q] && !core[q] && near[q]) ? 1 : 0;
+  /* الشفافية النهائية: اللبّ 1، الشريط من الاحتمال الأصلي محصوراً،
+     وكل ما عداه 0 تماماً — فلا يبقى أي أثر شبه شفاف للخلفية الأصلية */
+  var finA = new Float32Array(npix);
+  for(q=0;q<npix;q++){
+    if(core[q]) finA[q] = 1;
+    else if(band[q]){ var av = alpha0[q]; finA[q] = av < 0.3 ? 0.3 : (av > 0.95 ? 0.95 : av); }
+  }
+
+  /* ---------- إزالة تلوّث ألوان الشريط ----------
+     لون المصدر المصغّر عند الحافة، ولون الخلفية الأصلية يُقدَّر من أقرب
+     بكسلات خلفية نقية حول كل بكسل شريط، فيُفكّ اللون الحقيقي للشخص:
+     fg = (src − (1−a)·bg) / a — فلا يمتزج بنّي/رمادي الخلفية بوجه الشخص */
+  var sc2 = document.createElement("canvas"); sc2.width = mw; sc2.height = mh;
+  var sctx = sc2.getContext("2d", { willReadFrequently:true });
+  sctx.drawImage(srcCanvas, 0, 0, mw, mh);
+  var spx = sctx.getImageData(0, 0, mw, mh).data;
+  var dc = document.createElement("canvas"); dc.width = mw; dc.height = mh;
+  var dctx = dc.getContext("2d");
+  var dImg = dctx.createImageData(mw, mh), dd = dImg.data;
+  for(q=0, i=0;q<npix;q++, i+=4){
+    if(finA[q] <= 0){ dd[i]=255; dd[i+1]=255; dd[i+2]=255; }
+    else { dd[i]=spx[i]; dd[i+1]=spx[i+1]; dd[i+2]=spx[i+2]; }
+    dd[i+3]=255;
+  }
+  for(q=0;q<npix;q++){
+    if(!band[q]) continue;
+    var bxx = q % mw, byy = (q / mw)|0, sr=0, sg=0, sb=0, sn=0;
+    for(var rad=1; rad<=9 && sn<6; rad++){
+      for(var yy=Math.max(0,byy-rad); yy<=Math.min(mh-1,byy+rad); yy++){
+        for(var xx=Math.max(0,bxx-rad); xx<=Math.min(mw-1,bxx+rad); xx++){
+          if(Math.max(Math.abs(xx-bxx), Math.abs(yy-byy)) !== rad) continue;
+          var nq = yy*mw+xx;
+          if(finA[nq] > 0) continue;
+          var no = nq*4;
+          sr += spx[no]; sg += spx[no+1]; sb += spx[no+2]; sn++;
+        }
+      }
+    }
+    var o = q*4, aB = finA[q];
+    if(sn && aB > 0.02){
+      var bgr = sr/sn, bgg = sg/sn, bgb = sb/sn, inv_a = 1/aB, keep = 1 - aB;
+      var fr = (spx[o]   - keep*bgr) * inv_a;
+      var fg = (spx[o+1] - keep*bgg) * inv_a;
+      var fb = (spx[o+2] - keep*bgb) * inv_a;
+      fr = fr<0?0:(fr>255?255:fr); fg = fg<0?0:(fg>255?255:fg); fb = fb<0?0:(fb>255?255:fb);
+      /* حارس: إن أخرج الفكُّ لوناً بعيداً جداً عن لون المصدر نفسه فهو تقدير
+         خاطئ للخلفية — يُبقى لون المصدر كما هو بدل تشويه ملامح الوجه */
+      if(Math.abs(fr-spx[o]) <= 110 && Math.abs(fg-spx[o+1]) <= 110 && Math.abs(fb-spx[o+2]) <= 110){
+        dd[o]=fr; dd[o+1]=fg; dd[o+2]=fb;
+      }
+    }
+  }
+  dctx.putImageData(dImg, 0, 0);
+
+  /* ---------- التركيب بالدقة الكاملة ----------
+     خريطة الشفافية المنظَّفة والألوان المفكوكة تُرفعان للدقة الكاملة
+     بتنعيم عالٍ، ثم مزج صريح لكل بكسل: شفاف تماماً = أبيض نقي، معتم
+     تماماً = لون المصدر الأصلي كما هو، وبينهما لون الشريط المفكوك */
+  var ac = document.createElement("canvas"); ac.width = mw; ac.height = mh;
+  var actx = ac.getContext("2d");
+  var aImg = actx.createImageData(mw, mh), ad = aImg.data;
+  for(q=0, i=0;q<npix;q++, i+=4){
+    ad[i]=255; ad[i+1]=255; ad[i+2]=255; ad[i+3]=Math.round(finA[q]*255);
+  }
+  actx.putImageData(aImg, 0, 0);
+  var aBig = document.createElement("canvas"); aBig.width = W; aBig.height = H;
+  var abctx = aBig.getContext("2d", { willReadFrequently:true });
+  abctx.imageSmoothingEnabled = true; abctx.imageSmoothingQuality = "high";
+  abctx.drawImage(ac, 0, 0, W, H);
+  var aData = abctx.getImageData(0, 0, W, H).data;
+  var dBig = document.createElement("canvas"); dBig.width = W; dBig.height = H;
+  var dbctx = dBig.getContext("2d", { willReadFrequently:true });
+  dbctx.imageSmoothingEnabled = true; dbctx.imageSmoothingQuality = "high";
+  dbctx.drawImage(dc, 0, 0, W, H);
+  var dData = dbctx.getImageData(0, 0, W, H).data;
+  var srcData = srcCanvas.getContext("2d", { willReadFrequently:true }).getImageData(0, 0, W, H).data;
   var out = document.createElement("canvas"); out.width = W; out.height = H;
   var octx = out.getContext("2d");
-  octx.fillStyle = "#ffffff"; octx.fillRect(0, 0, W, H);
-  octx.drawImage(person, 0, 0);
+  var oImg = octx.createImageData(W, H), od = oImg.data;
+  for(var oi=0; oi<od.length; oi+=4){
+    var avf = aData[oi+3] / 255;
+    if(avf <= 0.004){ od[oi]=255; od[oi+1]=255; od[oi+2]=255; }
+    else if(avf >= 0.996){ od[oi]=srcData[oi]; od[oi+1]=srcData[oi+1]; od[oi+2]=srcData[oi+2]; }
+    else {
+      var wBack = 255 * (1 - avf);
+      od[oi]   = dData[oi]   * avf + wBack;
+      od[oi+1] = dData[oi+1] * avf + wBack;
+      od[oi+2] = dData[oi+2] * avf + wBack;
+    }
+    od[oi+3] = 255;
+  }
+  octx.putImageData(oImg, 0, 0);
   return out;
 }
 function segmentWithModel(srcCanvas, tol){
