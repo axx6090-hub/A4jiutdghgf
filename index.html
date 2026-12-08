@@ -760,6 +760,7 @@
   </div></div>
   <div class="ed-controls">
     <div class="ed-row">
+      <button class="ed-btn red" id="psPick">📷 اختيار صورة</button>
       <button class="ed-btn ps-toggle on" id="psSize6">6 صور — 35×45 مم</button>
       <button class="ed-btn ps-toggle" id="psSize8">8 صور — 28×34 مم</button>
       <button class="ed-btn ps-toggle" id="psSize9">9 صور — 35×45 مم (3×3)</button>
@@ -4036,19 +4037,68 @@ function saveSuitPrefs(){
   /* متعمّد: لا يُحفظ أي شيء */
 }
 
-$("btnPhotoStudio").addEventListener("click", function(){ $("psFile").click(); });
+function openStudioShell(){
+  /* فتح فوري ومتزامن داخل نقرة المستخدم نفسها: الاستوديو يظهر قبل أي قراءة
+     ملف أو تحميل نموذج — فلا يبقى النقر بلا نتيجة مرئية أبداً، وأي خطأ لاحق
+     يُعرَض في سطر الحالة بدل الصمت */
+  $("photoStudio").classList.add("open"); ps.open = true;
+  var busy = (typeof segState !== "undefined" && segState && segState.busy);
+  var st = $("psStatus");
+  if(st && !busy && !ps.work) st.textContent = "اختر صورة شخصية للبدء — اضغط «📷 اختيار صورة»";
+  try{ layoutStudio(); }catch(e){}
+  requestAnimationFrame(function(){ if(ps.open) layoutStudio(); });
+  scheduleSegWarmup();
+}
+function scheduleSegWarmup(){
+  /* تجهيز النماذج في الخلفية فقط: غير حاجب للفتح إطلاقاً، وكل خطأ فيه
+     يُعرَض في سطر حالة النموذج ولا يمنع فتح الاستوديو أو اختيار الصورة */
+  setTimeout(function(){
+    try{
+      var p = warmSegModel();
+      if(p && typeof p.catch === "function") p.catch(function(err){
+        setSegNote("حالة نموذج فصل الشخص: تعذّر تجهيز النموذج في الخلفية — " + segErrLabel((err && err.message) || err) + ". زر «إزالة الخلفية» يعيد المحاولة.");
+      });
+    }catch(e){
+      setSegNote("حالة نموذج فصل الشخص: تعذّر بدء تجهيز النموذج — " + segErrLabel((e && e.message) || e) + ". زر «إزالة الخلفية» يعيد المحاولة.");
+    }
+  }, 60);
+}
+$("btnPhotoStudio").addEventListener("click", function(){
+  openStudioShell();
+  /* المنتقي يُطلب بعد ظهور الاستوديو: لو مُنع أو أُلغي يبقى الاستوديو
+     مفتوحاً، وزر «📷 اختيار صورة» داخله يعمل بنقرة مباشرة */
+  try{ $("psFile").click(); }catch(e){
+    var st2 = $("psStatus"); if(st2) st2.textContent = "تعذّر فتح منتقي الصور تلقائياً — اضغط «📷 اختيار صورة» بالأسفل";
+  }
+});
 $("psFile").addEventListener("change", async function(){
   var f = this.files && this.files[0]; this.value = "";
   if(!f) return;
-  var url = await fileToDataURL(f);
-  openPhotoStudio(url);
+  openStudioShell();
+  $("psStatus").textContent = "جارٍ تحميل الصورة…";
+  try{
+    var url = await fileToDataURL(f);
+    await openPhotoStudio(url);
+  }catch(e){
+    $("psStatus").textContent = "تعذّر تحميل هذه الصورة — جرّب صورة أخرى من «📷 اختيار صورة»";
+    toast("تعذّر تحميل الصورة");
+  }
 });
 async function openPhotoStudio(dataURL){
   /* جلسة جديدة أولاً: أي مؤقّت/إزالة خلفية متبقٍّ من فتحٍ سابق يُبطَل، فلا يتداخل
      مع هذه الصورة مهما فعل المستخدم قبل الرفع (تمرير، نقرات، فتح وإغلاق سابق) */
   var session = ++ps.session;
   ps.dataURL = dataURL;
-  var img = await loadImgEl(dataURL);
+  /* الاستوديو يُفتح فوراً ومتزامناً قبل انتظار فكّ ترميز الصورة، مع حالة
+     مرئية — فلا يعلّق الفتح على تحميل الصورة ولا يفشل بصمت */
+  $("photoStudio").classList.add("open"); ps.open = true;
+  $("psStatus").textContent = "جارٍ تحميل الصورة…";
+  var img;
+  try{ img = await loadImgEl(dataURL); }
+  catch(e){
+    if(session === ps.session) $("psStatus").textContent = "تعذّر قراءة هذه الصورة — جرّب صورة أخرى من «📷 اختيار صورة»";
+    return;
+  }
   if(session !== ps.session) return; // فُتحت صورة أحدث أثناء التحميل — هذه الجلسة ماتت
   ps.srcW = img.naturalWidth; ps.srcH = img.naturalHeight;
   // معالجة بدقة المصدر الكاملة — سقف أمان عالٍ 4000px فقط لحماية ذاكرة الجهاز
@@ -4099,7 +4149,7 @@ async function openPhotoStudio(dataURL){
   // تجهيز نموذج فصل الشخص في الخلفية منذ الفتح، ثم إزالة الخلفية تلقائياً — لهذه الجلسة فقط
   // وكل صورة جديدة فرصة جديدة: فشل سابق (انقطع التحميل مثلاً) لا يمنع إعادة المحاولة
   if(typeof segState !== "undefined" && segState) segState.failed = false;
-  warmSegModel();
+  scheduleSegWarmup();
   setTimeout(function(){ if(ps.open && ps.session === session) removeBgNow(true); }, 120);
 }
 function closePhotoStudio(){
@@ -4110,6 +4160,7 @@ function closePhotoStudio(){
   $("photoStudio").classList.remove("open"); ps.open = false;
 }
 $("psCancel").addEventListener("click", closePhotoStudio);
+$("psPick").addEventListener("click", function(){ $("psFile").click(); });
 
 function specRatio(){ var s = PHOTO_SPECS[ps.size]; return s.w / s.h; }
 function layoutStudio(){
@@ -4510,21 +4561,29 @@ function segmentWithMatteModel(srcCanvas, tol){
 }
 function warmSegModel(){
   /* تجهيز في الخلفية منذ فتح الاستوديو: MODNet داخل العامل (لا يجمّد
-     الصفحة) وMediaPipe احتياطياً — فشل أيٍّ منهما لا يمنع إعادة المحاولة
-     عند ضغط «إزالة الخلفية» */
+     الصفحة) وMediaPipe احتياطياً — كل خطوة داخل try/catch فلا ترمي هذه
+     الدالة أبداً لمستدعيها، وفشل إنشاء العامل يُعرَض في سطر الحالة، وفشل
+     أي نموذج لا يمنع إعادة المحاولة عند ضغط «إزالة الخلفية» */
   try{
     getMatteWorker().postMessage({ type:"warm" });
     setSegNote("حالة نموذج فصل الشخص: جارٍ تحميل نموذج MODNet داخل عامل ويب منفصل في الخلفية (لا يجمّد الصفحة)، ويُجهَّز MediaPipe احتياطياً…");
-  }catch(e){ /* يُعاد إنشاء العامل عند الاستخدام الفعلي */ }
-  if(segState.inst) return;
-  if(segState.failed) return;
-  getSegmenter().then(function(){
-    segState.failed = false;
-  }, function(err){
+  }catch(e){
+    setSegNote("حالة نموذج فصل الشخص: تعذّر بدء عامل MODNet — " + segErrLabel((e && e.message) || e) + ". يُعاد إنشاؤه عند ضغط «إزالة الخلفية».");
+  }
+  if(segState.inst) return Promise.resolve();
+  if(segState.failed) return Promise.resolve();
+  try{
+    return getSegmenter().then(function(){
+      segState.failed = false;
+    }, function(err){
+      segState.failed = true;
+      /* لا تُعرَض حالة خطأ هنا: MODNet قد يكون هو الجاهز — الحالة الصادقة
+         تُعرَض عند نتيجة الإزالة الفعلية */
+    });
+  }catch(e){
     segState.failed = true;
-    /* لا تُعرَض حالة خطأ هنا: MODNet قد يكون هو الجاهز — الحالة الصادقة
-       تُعرَض عند نتيجة الإزالة الفعلية */
-  });
+    return Promise.resolve();
+  }
 }
 /* تركيب نتيجة النموذج: قناع الاحتمالية يُعايَر بعتبة من منزلق الحساسية مع
    حافة ضيّقة، ثم يُنظَّف القناع الصلب قبل أي تركيب: يُبقى أكبر مكوّن متّصل
