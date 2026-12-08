@@ -773,7 +773,7 @@
         <button class="ed-btn ps-toggle" data-tool="erase" id="psToolErase">🧽 فرشاة مسح للأبيض</button>
         <button class="ed-btn ps-toggle" data-tool="restore" id="psToolRestore">↺ فرشاة استرجاع</button>
       </div>
-      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — نموذج MediaPipe يعمل على جهازك بمدخل ~512px مع إزالة موجّهة لرقعة القماش البنّية/العنّابية فوق الكتف، وتنظيف أخير بعدها يزيل الجزر المنفصلة والبقايا الصغيرة ويملأ الثقوب البيضاء داخل اللحية والرقبة ويقلّل الهالة، وعند تعذّره تعمل الإزالة المحلية، وصورتك لا تُرفع لأي مكان.</div>
+      <div class="ps-note" id="psSegNote">حالة نموذج فصل الشخص: لم يُشغَّل بعد — «إزالة الخلفية» تُشغّل أولاً نموذج MODNet القوي (Transformers.js) داخل عامل ويب منفصل بمدخل ~512px فلا تتجمّد الصفحة أبداً، وعند انتهاء مهلته أو تعذّره يعمل MediaPipe احتياطياً ثم الإزالة المحلية. صورتك نفسها لا تُرفع لأي مكان — تُرسل مصغّرة إلى العامل على جهازك فقط، ويُحمَّل النموذج من الشبكة مرة واحدة.</div>
       <div class="ed-sliders">
         <label>حساسية الإزالة <span id="psTolVal">24</span><input type="range" id="psTol" min="6" max="70" value="24"></label>
         <label>حجم الفرشاة <span id="psBrushVal">40</span><input type="range" id="psBrush" min="6" max="140" value="40"></label>
@@ -4238,13 +4238,17 @@ function refreshBgStatus(){
   var f = tot ? white/tot : 0;
   $("psStatus").textContent = f >= 0.97 ? "✓ الخلفية أبيض نقي #FFFFFF" : (f >= 0.5 ? "الخلفية بيضاء جزئياً" : "");
 }
-/* ---------- فصل الشخص بنموذج MediaPipe يعمل على الجهاز نفسه ----------
-   مسار MODNet/RMBG (Transformers.js) مُزال نهائياً: كان استدلاله يجري على
-   الخيط الرئيسي فيجمّد الواجهة دقائق ولا تصل مهلاته أبداً لأن المؤقّت نفسه
-   محجوب مع الخيط. المسار الوحيد الآن:
+/* ---------- فصل الشخص بنماذج تعمل على الجهاز نفسه ----------
+   المسار الأساسي الآن: MODNet عبر Transformers.js داخل Web Worker منفصل
+   (عامل Blob بنوع module يستورد المكتبة ديناميكياً من CDN) — الاستدلال
+   كله خارج الخيط الرئيسي فلا تتجمّد الواجهة أبداً، ومهلته حقيقية: عند
+   انتهائها يُنهى العامل فوراً (terminate) ويُنتقل للاحتياطي. تُرسَل
+   للعامل صورة مصغّرة (~512px) ويُستلم منه القناع فقط، والتركيب على
+   أبيض نقي يجري هنا عبر segComposite.
+   الاحتياطي بالترتيب:
    ١) MediaPipe Selfie Segmentation بمدخل ~512px ومهلة 30s حقيقية.
-   ٢) محرّك الإزالة المحلي (bgRemovePure) عند تعذّر النموذج.
-   قناع النموذج يمرّ بتنظيف segComposite (أكبر مكوّن، ملء ثقوب، إغلاق،
+   ٢) محرّك الإزالة المحلي (bgRemovePure) عند تعذّر النموذجين.
+   قناع أي نموذج يمرّ بتنظيف segComposite (أكبر مكوّن، ملء ثقوب، إغلاق،
    إزالة موجّهة لرقعة القماش البنّية/العنّابية فوق الكتف، تآكل حافة وفكّ
    تلوّث لتقليل الهالة) قبل التركيب. النتيجة دائماً: الصورة كاملة بإطارها
    الأصلي على أبيض نقي #FFFFFF — بلا قصّ من أي جهة. */
@@ -4257,6 +4261,10 @@ var MATTE_SCRIPT_TIMEOUT_MS = 40000;
 var MATTE_ATTEMPT_TIMEOUT_MS = 45000;
 var MATTE_LOAD_TIMEOUT_MS = 75000;
 var MATTE_INFER_TIMEOUT_MS = 35000;
+/* مهلة MODNet الكلية (تحميل + استدلال) داخل العامل: عند انتهائها يُنهى
+   العامل نفسه فيتحرّر كل شيء ويُنتقل إلى MediaPipe — ولأن الاستدلال خارج
+   الخيط الرئيسي فالمؤقّت يصل دائماً ولا تتجمّد الصفحة */
+var MATTE_TOTAL_TIMEOUT_MS = 110000;
 var SEG_INFER_TIMEOUT_MS = 30000;
 var MODEL_INPUT_MAX = 512;
 function withTimeout(promise, ms, errCode){
@@ -4280,7 +4288,9 @@ function setSegNote(txt){ var el = $("psSegNote"); if(el) el.textContent = txt; 
    سببه الحقيقي — فلا يُدّعى «لا اتصال» إلا إذا فشل تحميل الملفات نفسه */
 function segErrLabel(code){
   code = String(code || "");
-  if(code.indexOf("matte") === 0) return "مسار القصّ الثقيل معطّل — يعمل MediaPipe بدلاً منه";
+  if(code.indexOf("matte-timeout") === 0) return "انتهت مهلة نموذج MODNet فأُنهي العامل";
+  if(code.indexOf("matte-bad-mask") === 0) return "نموذج MODNet لم يميّز شخصاً واضحاً في هذه الصورة";
+  if(code.indexOf("matte") === 0) return "تعذّر نموذج MODNet داخل العامل";
   if(code.indexOf("seg-load") === 0 || code.indexOf("Failed to fetch") >= 0 || code.indexOf("NetworkError") >= 0) return "تعذّر تحميل ملفات النموذج";
   if(code.indexOf("seg-timeout") === 0) return "انتهت مهلة تشغيل النموذج";
   if(code.indexOf("seg-bad-mask") === 0) return "النموذج لم يميّز شخصاً واضحاً في هذه الصورة";
@@ -4321,29 +4331,199 @@ function getSegmenter(){
     return inst;
   });
 }
-/* ---------- مسار القصّ الثقيل (MODNet/RMBG): مُزال ومعطّل نهائياً ----------
-   كان الاستدلال على الخيط الرئيسي يجمّد الواجهة ~5 دقائق ولا تصل مهلاته
-   أبداً. لا يُحمَّل أي ملف منه ولا يُستدعى: الدالتان أدناه ترفضان فوراً
-   كي لا يعمل أي استدعاء قديم متبقٍّ، والمسار الفعلي هو MediaPipe فقط. */
-var matteState = { disabled:true, failed:false, holder:null, promise:null, scriptPromise:null, modelName:"", lastError:"matte-disabled" };
-function showMatteState(state, errCode){
-  if(state === "ready" || state === "running") showSegState(state === "ready" ? "ready" : "running");
-  else if(state === "error") showSegState("error", errCode || "matte-disabled");
-  else setSegNote("حالة نموذج فصل الشخص: نموذج MediaPipe يعمل على جهازك — مسار القصّ الثقيل معطّل، وصورتك لا تُرفع لأي مكان.");
+/* ---------- مسار القصّ القوي: MODNet داخل Web Worker منفصل ----------
+   العامل يُبنى من Blob بنوع module ويستورد Transformers.js ديناميكياً من
+   CDN، فيجري تحميل النموذج واستدلاله كلياً خارج الخيط الرئيسي — الصفحة
+   لا تتجمّد أبداً مهما طال. تُرسَل إليه الصورة مصغّرة (~512px) كبكسلات
+   خام منقولة الملكية، ويُستلم منه قناع الشخص فقط (بايتات رمادية)، ثم
+   يُركَّب هنا عبر segComposite على أبيض نقي. مهلة كلية 110s: عند
+   انتهائها يُنهى العامل بـ terminate() ويُرفض الوعد فينتقل المسار إلى
+   MediaPipe. العامل يُعاد استخدامه بين المحاولات (النموذج محمّل داخله)،
+   ولا يُبنى من جديد إلا بعد إنهائه بمهلة أو خطأ قاتل. */
+/* جسم العامل: دالة عادية تُحوَّل لنصّ وتُبنى منها Blob — لا ترى أي متغيّر
+   خارجي، وكل ثوابتها داخلها */
+function matteWorkerMain(){
+  var CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/+esm";
+  var MODEL_ID = "Xenova/modnet";
+  var loadP = null;
+  var chain = Promise.resolve();
+  function post(o, tr){ if(tr) self.postMessage(o, tr); else self.postMessage(o); }
+  function load(){
+    if(loadP) return loadP;
+    loadP = (async function(){
+      post({ type:"progress", stage:"lib" });
+      var mod = await import(CDN);
+      var env = mod.env;
+      try{ env.allowLocalModels = false; }catch(e){}
+      try{ env.useBrowserCache = true; }catch(e){}
+      try{
+        if(env.backends && env.backends.onnx && env.backends.onnx.wasm){
+          /* خيط WASM واحد: لا يحتاج SharedArrayBuffer/عزل أصول متعددة */
+          env.backends.onnx.wasm.numThreads = 1;
+          env.backends.onnx.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0-dev.20250409-89f8206ba4/dist/";
+        }
+      }catch(e){}
+      post({ type:"progress", stage:"model" });
+      var model = await mod.AutoModel.from_pretrained(MODEL_ID, { dtype:"fp32" });
+      var processor = await mod.AutoProcessor.from_pretrained(MODEL_ID);
+      return { mod:mod, model:model, processor:processor };
+    })();
+    /* فشل التحميل لا يُخزَّن: محاولة لاحقة داخل العامل نفسه تعيد التحميل */
+    loadP.catch(function(){ loadP = null; });
+    return loadP;
+  }
+  async function runSegment(d){
+    try{
+      var ctx = await load();
+      post({ type:"progress", stage:"infer", id:d.id });
+      var RawImage = ctx.mod.RawImage;
+      var img = new RawImage(new Uint8Array(d.buffer), d.width, d.height, 4);
+      var inputs = await ctx.processor(img);
+      var pv = inputs && inputs.pixel_values ? inputs.pixel_values : inputs;
+      var out = await ctx.model({ input: pv });
+      var tensor = out && out.output ? out.output : out;
+      var slice = null;
+      try{ slice = tensor[0]; }catch(e){ slice = null; }
+      var mt = null;
+      if(slice && slice.mul) mt = slice.mul(255).to("uint8");
+      else if(tensor && tensor.mul) mt = tensor.mul(255).to("uint8");
+      if(!mt) throw new Error("matte-bad-output");
+      var maskImg = await RawImage.fromTensor(mt);
+      var resized = maskImg;
+      if(maskImg.width !== d.width || maskImg.height !== d.height) resized = await maskImg.resize(d.width, d.height);
+      var data = resized.data;
+      var buf = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+      post({ type:"result", id:d.id, width:resized.width, height:resized.height, channels:resized.channels || 1, buffer:buf }, [buf]);
+    }catch(err){
+      post({ type:"error", id:(d && d.id) || 0, message:String((err && err.message) || err).slice(0, 300) });
+    }
+  }
+  self.onmessage = function(e){
+    var d = e.data || {};
+    if(d.type === "warm"){
+      load().then(function(){ post({ type:"warm-ok" }); }, function(err){ post({ type:"warm-error", message:String((err && err.message) || err).slice(0, 300) }); });
+    } else if(d.type === "segment"){
+      /* تسلسل صارم: استدلال واحد في كل مرة داخل العامل */
+      chain = chain.then(function(){ return runSegment(d); });
+    }
+  };
 }
-function getMatteSegmenter(){ return Promise.reject(new Error("matte-disabled")); }
-function segmentWithMatteModel(){ return Promise.reject(new Error("matte-disabled")); }
+var matteState = { worker:null, seq:0, failed:false, lastError:"" };
+function showMatteState(state, errCode){
+  if(state === "loading") setSegNote("حالة نموذج فصل الشخص: جارٍ تحميل نموذج MODNet القوي داخل عامل ويب منفصل على جهازك — الصفحة لا تتجمّد…");
+  else if(state === "ready") setSegNote("حالة نموذج فصل الشخص: ✓ نموذج MODNet جاهز داخل العامل ويعمل على جهازك، وصورتك لا تُرفع لأي مكان.");
+  else if(state === "running") setSegNote("حالة نموذج فصل الشخص: نموذج MODNet يعمل على صورتك الآن داخل العامل — الصفحة لا تتجمّد…");
+  else if(state === "error") setSegNote("حالة نموذج فصل الشخص: تعذّر نموذج MODNet — " + segErrLabel(errCode) + ". يعمل MediaPipe احتياطياً بدلاً منه.");
+  else setSegNote("حالة نموذج فصل الشخص: نموذج MODNet (عامل ويب) أولاً، ثم MediaPipe احتياطياً — وصورتك لا تُرفع لأي مكان.");
+}
+function getMatteWorker(){
+  if(matteState.worker) return matteState.worker;
+  var src = "(" + matteWorkerMain.toString() + ")();";
+  var blob = new Blob([src], { type:"text/javascript" });
+  var url = URL.createObjectURL(blob);
+  var w = new Worker(url, { type:"module" });
+  /* لا يُلغى رابط الـ Blob: تحميل سكربت العامل غير متزامن وقد يحتاجه
+     المتصفح بعد الإنشاء — يبقى حياً ما دام العامل حياً */
+  matteState.worker = w;
+  return w;
+}
+function terminateMatteWorker(){
+  if(matteState.worker){ try{ matteState.worker.terminate(); }catch(e){} matteState.worker = null; }
+}
+/* تشغيل MODNet: تصغير المدخل، إرساله للعامل، استلام القناع، تركيبه هنا */
+function segmentWithMatteModel(srcCanvas, tol){
+  return new Promise(function(resolve, reject){
+    var worker;
+    try{ worker = getMatteWorker(); }
+    catch(e){ reject(new Error("matte-worker-create: " + ((e && e.message) || e))); return; }
+    var iw = srcCanvas.width, ih = srcCanvas.height;
+    var sc = Math.min(1, MODEL_INPUT_MAX / Math.max(iw, ih));
+    var ic = document.createElement("canvas");
+    ic.width = Math.max(2, Math.round(iw * sc)); ic.height = Math.max(2, Math.round(ih * sc));
+    var ictx = ic.getContext("2d", { willReadFrequently:true });
+    ictx.drawImage(srcCanvas, 0, 0, ic.width, ic.height);
+    var imgData;
+    try{ imgData = ictx.getImageData(0, 0, ic.width, ic.height); }
+    catch(e){ reject(new Error("matte-read-pixels: " + ((e && e.message) || e))); return; }
+    var id = ++matteState.seq;
+    var t0 = Date.now();
+    var stageTxt = "بدء العمل";
+    function tick(){
+      matteProgress("نموذج MODNet يعمل داخل عامل ويب منفصل (" + stageTxt + ") — الصفحة لا تتجمّد", Math.round((Date.now() - t0) / 1000));
+    }
+    tick();
+    var ticker = setInterval(tick, 1000);
+    var done = false;
+    var to = setTimeout(function(){
+      if(done) return; done = true; cleanup();
+      terminateMatteWorker();
+      reject(new Error("matte-timeout: MODNet exceeded " + MATTE_TOTAL_TIMEOUT_MS + "ms — worker terminated"));
+    }, MATTE_TOTAL_TIMEOUT_MS);
+    function cleanup(){
+      clearTimeout(to); clearInterval(ticker);
+      worker.removeEventListener("message", onMsg);
+      worker.removeEventListener("error", onErr);
+    }
+    function onErr(ev){
+      if(done) return; done = true; cleanup();
+      terminateMatteWorker();
+      reject(new Error("matte-worker-error: " + ((ev && ev.message) || "worker error")));
+    }
+    function onMsg(ev){
+      var d = (ev && ev.data) || {};
+      if(d.type === "progress"){
+        if(d.stage === "lib") stageTxt = "تحميل مكتبة Transformers.js";
+        else if(d.stage === "model") stageTxt = "تحميل نموذج MODNet (~25MB) من الشبكة";
+        else if(d.stage === "infer") stageTxt = "استدلال MODNet على صورتك المصغّرة";
+        return;
+      }
+      if(d.id !== id) return;
+      if(d.type === "result"){
+        done = true; cleanup();
+        try{
+          var mw = d.width, mh = d.height, ch = d.channels || 1;
+          var raw = new Uint8Array(d.buffer);
+          var mc = document.createElement("canvas"); mc.width = mw; mc.height = mh;
+          var mctx = mc.getContext("2d");
+          var mImg = mctx.createImageData(mw, mh), md2 = mImg.data;
+          for(var q = 0, o = 0; q < mw * mh; q++, o += 4){
+            var v = ch === 1 ? raw[q] : raw[q * ch];
+            md2[o] = v; md2[o + 1] = v; md2[o + 2] = v; md2[o + 3] = 255;
+          }
+          mctx.putImageData(mImg, 0, 0);
+          var out = segComposite(srcCanvas, mc, tol);
+          if(out) resolve(out); else reject(new Error("matte-bad-mask"));
+        }catch(e2){ reject(e2); }
+      } else if(d.type === "error"){
+        done = true; cleanup();
+        reject(new Error("matte-error: " + (d.message || "unknown")));
+      }
+    }
+    worker.addEventListener("message", onMsg);
+    worker.addEventListener("error", onErr);
+    try{
+      worker.postMessage({ type:"segment", id:id, width:ic.width, height:ic.height, buffer:imgData.data.buffer }, [imgData.data.buffer]);
+    }catch(e){
+      if(!done){ done = true; cleanup(); reject(new Error("matte-post: " + ((e && e.message) || e))); }
+    }
+  });
+}
 function warmSegModel(){
-  /* تجهيز MediaPipe فقط في الخلفية — لا MODNet ولا RMBG أبداً */
-  if(segState.inst){ showSegState("ready"); return; }
+  /* تجهيز في الخلفية منذ فتح الاستوديو: MODNet داخل العامل (لا يجمّد
+     الصفحة) وMediaPipe احتياطياً — فشل أيٍّ منهما لا يمنع إعادة المحاولة
+     عند ضغط «إزالة الخلفية» */
+  try{
+    getMatteWorker().postMessage({ type:"warm" });
+    setSegNote("حالة نموذج فصل الشخص: جارٍ تحميل نموذج MODNet داخل عامل ويب منفصل في الخلفية (لا يجمّد الصفحة)، ويُجهَّز MediaPipe احتياطياً…");
+  }catch(e){ /* يُعاد إنشاء العامل عند الاستخدام الفعلي */ }
+  if(segState.inst) return;
   if(segState.failed) return;
-  showSegState("loading");
   getSegmenter().then(function(){
     segState.failed = false;
-    showSegState("ready");
   }, function(err){
     segState.failed = true;
-    showSegState("error", err && err.message);
+    /* لا تُعرَض حالة خطأ هنا: MODNet قد يكون هو الجاهز — الحالة الصادقة
+       تُعرَض عند نتيجة الإزالة الفعلية */
   });
 }
 /* تركيب نتيجة النموذج: قناع الاحتمالية يُعايَر بعتبة من منزلق الحساسية مع
@@ -4758,34 +4938,49 @@ function removeBgNow(auto){
   var btnLabel = btn ? btn.textContent : "";
   if(btn){ btn.disabled = true; btn.textContent = "⏳ جارٍ الإزالة…"; }
   function releaseBtn(){ segState.busy = false; if(btn){ btn.disabled = false; btn.textContent = btnLabel || "✦ إزالة الخلفية"; } }
-  /* حارس شامل 60s: MediaPipe مهلته 30s وتحميله 25s، فلا انتظار أطول من ذلك —
-     ومسار القصّ الثقيل الذي كان يعلّق 5 دقائق مُزال نهائياً من هذا المسار */
+  /* حارس شامل 180s: مهلة MODNet الكلية 110s (يُنهى عاملها عندها) وMediaPipe
+     بعده بمهلتيه 25s+30s — فلا انتظار أطول من مجموعهما أبداً */
   var watchdogFired = false;
   var watchdog = setTimeout(function(){
     watchdogFired = true;
+    terminateMatteWorker();
     if(!ps.open || ps.session !== session) return;
     releaseBtn();
-    $("psStatus").textContent = "انتهت المهلة الكلية (seg-timeout) — جارٍ الإزالة بالوضع المحلي…";
+    $("psStatus").textContent = "انتهت المهلة الكلية — جارٍ الإزالة بالوضع المحلي…";
     runHeuristicBg(auto, session);
-  }, 60000);
+  }, 180000);
   function doneWatch(){ clearTimeout(watchdog); }
   pushUndo();
-  /* المسار الوحيد: MediaPipe ثم المحرّك المحلي عند تعذّره */
-  showSegState(segState.inst ? "running" : "loading");
-  $("psStatus").textContent = "جارٍ فصل الشخص بنموذج MediaPipe على جهازك (مدخل ~512px)…";
-  segmentWithModel(ps.work, tol).then(function(outCanvas){
+  /* المسار: MODNet (عامل ويب) أولاً لأنه الأقوى، ثم MediaPipe عند تعذّره
+     أو انتهاء مهلته، ثم المحرّك المحلي عند تعذّرهما */
+  showMatteState("loading");
+  $("psStatus").textContent = "جارٍ فصل الشخص بنموذج MODNet القوي داخل عامل ويب منفصل (مدخل ~512px) — الصفحة لا تتجمّد…";
+  segmentWithMatteModel(ps.work, tol).then(function(outCanvas){
     doneWatch(); if(watchdogFired) return; releaseBtn();
-    showSegState("ready");
-    applySegResult(outCanvas, session, auto, "فصل الشخص (MediaPipe)");
-  }, function(err){
-    doneWatch(); releaseBtn();
+    showMatteState("ready");
+    applySegResult(outCanvas, session, auto, "MODNet");
+  }, function(matteErr){
     if(watchdogFired) return;
-    if(!ps.open || ps.session !== session || !ps.work) return;
-    var code = (err && err.message) || "";
-    if(code.indexOf("seg-load") === 0) segState.failed = true;
-    showSegState("error", code);
-    $("psStatus").textContent = "تعذّر نموذج MediaPipe (" + segErrLabel(code) + ") — جارٍ الإزالة بالوضع المحلي…";
-    runHeuristicBg(auto, session);
+    if(!ps.open || ps.session !== session || !ps.work){ doneWatch(); releaseBtn(); return; }
+    var mcode = (matteErr && matteErr.message) || "";
+    matteState.failed = true; matteState.lastError = mcode;
+    showMatteState("error", mcode);
+    $("psStatus").textContent = "تعذّر نموذج MODNet (" + segErrLabel(mcode) + ") — جارٍ تجربة نموذج MediaPipe…";
+    showSegState(segState.inst ? "running" : "loading");
+    segmentWithModel(ps.work, tol).then(function(outCanvas){
+      doneWatch(); if(watchdogFired) return; releaseBtn();
+      showSegState("ready");
+      applySegResult(outCanvas, session, auto, "فصل الشخص (MediaPipe)");
+    }, function(err){
+      doneWatch(); releaseBtn();
+      if(watchdogFired) return;
+      if(!ps.open || ps.session !== session || !ps.work) return;
+      var code = (err && err.message) || "";
+      if(code.indexOf("seg-load") === 0) segState.failed = true;
+      showSegState("error", code);
+      $("psStatus").textContent = "تعذّر نموذج MediaPipe (" + segErrLabel(code) + ") — جارٍ الإزالة بالوضع المحلي…";
+      runHeuristicBg(auto, session);
+    });
   });
 }
 /* محرّك الإزالة المحلي (احتياطي عند غياب النموذج) — المنطق كما كان بلا تغيير */
